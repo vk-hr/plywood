@@ -56,6 +56,9 @@ pub enum Error {
     #[error("{}: unsupported version {version}", path.display())]
     UnsupportedVersion { path: PathBuf, version: u64 },
 
+    #[error("state folder {} does not exist; create it in your config repo", dir.display())]
+    StateDirMissing { dir: PathBuf },
+
     #[error("could not start reload `{command}`: {source}")]
     Reload { command: String, source: io::Error },
 

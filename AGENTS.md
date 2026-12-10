@@ -3,12 +3,12 @@
 ## Purpose
 
 Plywood adds runtime theme switching to a Stylix-based NixOS and Home
-Manager setup. Users declare their first appearance in Nix. Plywood owns the
-theme state after that: the CLI and other apps change it without a rebuild,
-and Plywood records each change in the user's config repo so the next
-rebuild feeds it to Stylix. Plywood renders per-app templates into
-`~/.cache/plywood/rendered/` and runs live-reload actions. Home Manager wires
-the mutable include hooks once.
+Manager setup. Each generation pins a theme state. At runtime, the CLI and
+other apps preview other themes without a rebuild. When the user likes one,
+`plywood pin` writes it to the config repo, and the next rebuild pins it in
+the new generation and feeds it to Stylix. Plywood renders per-app
+templates into `~/.cache/plywood/rendered/` and runs live-reload actions.
+Home Manager wires the mutable include hooks once.
 
 Stylix is the base for now. Static targets stay on Stylix. Long term, Plywood
 may change how target colors are applied, but do not reimplement Stylix
@@ -21,8 +21,9 @@ nixpkgs `base16-schemes` package ships only the Base16 set
 `docs/concept.md` is the product source of truth. Read it before any design
 work. Do not edit it unless asked.
 
-Status: prototype. `apply`, `polarity`, `status`, `scheme list`, and
-`target list` work with three test targets. `daemon` and `ipc` are stubs.
+Status: prototype. `apply`, `polarity`, `pin`, `reset`, `status`,
+`scheme list`, and `target list` work with three test targets. `daemon` and
+`ipc` are stubs.
 The Home Manager module is not built yet.
 
 ## Repo layout
@@ -32,8 +33,8 @@ Cargo.toml              workspace root (shared deps, lints, metadata)
 crates/plywood-core/    library: domain model and engine
   src/scheme.rs         tinted-theming YAML, Base16/Base24 palette, polarity
   src/manifest.rs       manifest.json from the Home Manager module
-  src/state.rs          theme-state.json (owned by Plywood)
-  src/engine.rs         apply pipeline: scheme -> render -> state -> reload
+  src/state.rs          theme state schema: preview, repo file, pinned copy
+  src/engine.rs         apply pipeline (scheme -> state -> render -> reload), pin
   src/render.rs         Mustache variable subset, tinted-theming variables
   src/target.rs         built-in targets and target resolution
   src/reload.rs         non-blocking reload commands
@@ -54,8 +55,10 @@ as `homeManagerModules.default`).
 One binary exposes every layer:
 
 ```
-plywood [--manifest PATH] apply [SCHEME]      # slug or .yaml path; none = re-apply
-plywood polarity toggle | set <dark|light>
+plywood [--manifest PATH] apply [SCHEME]      # preview; slug or .yaml path; none = re-apply
+plywood polarity toggle | set <dark|light>    # preview
+plywood pin                                   # write the state on screen to statePath
+plywood reset                                 # drop the preview, apply the pinned state
 plywood status [--json]
 plywood scheme list
 plywood target list
@@ -73,6 +76,9 @@ daemon exists, the CLI should go through IPC when a daemon is running.
 {
   "version": 1,
   "statePath": "/home/me/nixos-config/plywood/theme-state.json",
+  "pinnedState": "/nix/store/...-theme-state.json",
+  "previewPath": "/home/me/.local/state/plywood/preview.json",
+  "autoPin": false,
   "renderedDir": "/home/me/.cache/plywood/rendered",
   "schemeDirs": ["/nix/store/...-base16-schemes/share/themes"],
   "appearance": { "polarity": "dark", "dark": "gruvbox-dark-hard", "light": "gruvbox-light-hard" },
@@ -85,10 +91,14 @@ daemon exists, the CLI should go through IPC when a daemon is running.
 ```
 
 - Relative paths resolve against the manifest's directory.
-- `appearance` is the user's declared first appearance. It must name a scheme
-  for its `polarity`. `polarity toggle`/`set` switch to the declared scheme
-  for the other polarity. `polarity set` to the current polarity keeps a
-  scheme chosen at runtime.
+- `statePath` is the repo state file. `pinnedState` is the generation's
+  store copy of it. Without `pinnedState`, the declared `appearance` is
+  pinned.
+- `previewPath` defaults to `$XDG_STATE_HOME/plywood/preview.json`.
+- `autoPin` (default `false`) writes every applied state to `statePath` too.
+- `appearance` must name a scheme for its `polarity`. `polarity toggle`/`set`
+  switch to the declared scheme for the other polarity. `polarity set` to
+  the current polarity keeps a scheme chosen at runtime.
 - `renderedDir` defaults to `$XDG_CACHE_HOME/plywood/rendered`.
 - A target `name` selects a built-in unless `template` is set. `output` is
   relative to `renderedDir` and must not contain `..`. Omit `reload` for the
@@ -100,17 +110,35 @@ daemon exists, the CLI should go through IPC when a daemon is running.
 
 ## Theme state
 
-- Plywood is the only writer of `theme-state.json`. Other apps (Screws,
-  keybinds, scripts) change the theme through the `plywood` CLI or, later,
-  IPC. They never write the file.
-- The file lives in the user's config repo (`statePath`), so pure flake
-  rebuilds can read it. The planned Home Manager module reads it with
-  `builtins.fromJSON` and sets `stylix.base16Scheme` and `stylix.polarity`.
-  The user must `git add` the file once, because flakes ignore untracked
-  files.
-- If the file does not exist, `plywood apply` seeds it from `appearance`.
-- If the file is unreadable, bare `plywood apply` fails. Explicit requests
-  (`apply <scheme>`, `polarity ...`) warn and replace it.
+The generation pins the theme. Runtime changes are previews.
+
+- **Pinned state:** `pinnedState`, or the declared `appearance` when it is
+  unset. Read-only. The planned Home Manager module bakes the repo state
+  file into the store and reads it with `builtins.fromJSON` to set
+  `stylix.base16Scheme` and `stylix.polarity`.
+- **Preview:** `apply` and `polarity` write `previewPath`. The screen shows
+  the preview if there is one, else the pinned state. An apply that lands
+  on the pinned state removes the preview. `reset` drops it.
+- **Activation (planned):** the Home Manager module runs `plywood reset` at
+  switch and boot, so the generation decides the theme after both. With
+  `autoPin`, it runs bare `plywood apply` instead: an unbuilt preview then
+  survives a reboot, and a rebuild drops it once it equals the new pinned
+  state. An explicit `reset` with `autoPin` writes the pinned state back to
+  `statePath`, so a discarded preview is never pinned.
+- **Repo state file:** `statePath`, in the user's config repo. Only `pin`
+  writes it, or every apply when `autoPin` is on. An unchanged state leaves
+  the file untouched. The user must `git add` it once, because flakes ignore
+  untracked files.
+- Plywood is the only writer of the preview and the repo state file. Other
+  apps (Screws, keybinds, scripts) go through the `plywood` CLI or, later,
+  IPC.
+- Plywood never creates the repo state file's folder. A missing folder
+  means a missing or unmounted checkout, so `pin` fails, and with `autoPin`
+  the apply fails before rendering anything. Previews do not need the repo.
+- State is written before targets render, so a failed write changes no
+  rendered file.
+- If the preview is unreadable, bare `plywood apply` fails. Other requests
+  warn and replace it, and `reset` removes it.
 - Schema (`version` 1, camelCase keys, `deny_unknown_fields`):
 
 ```json
@@ -129,7 +157,11 @@ daemon exists, the CLI should go through IPC when a daemon is running.
 - `polarity` is `dark` or `light`. Palette keys follow the tinted-theming
   spec (`base0A`, uppercase hex digit). Values are bare lowercase hex. Base24
   adds `base10`..`base17`.
-- Open: IPC transport, change notifications, and accent/font fields.
+- Open: IPC transport, change notifications, and accent fields.
+- Planned with the Home Manager module: font previews. A preview can only
+  pick from installed fonts, so the module will install a
+  `programs.plywood.fonts.candidates` list, and pinning a font sets Stylix's
+  font.
 
 ## Templates and targets
 
@@ -237,7 +269,7 @@ differs from Plywood's:
   `SCREWS_POLARITY`, `SCREWS_ACCENT`, and `SCREWS_SCHEME`, with stdio set to
   null, and Screws waits for it to exit.
 
-Bare `plywood apply` re-applies Plywood's recorded state. It does not read
+Bare `plywood apply` re-applies the state on screen. It does not read
 Screws' file, so the hook does not sync Screws' changes into Plywood. Until
 Screws migrates, the hook must still not fail or stall. Moving Screws to
 Plywood-owned state needs changes in Screws.

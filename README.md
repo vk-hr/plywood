@@ -15,38 +15,42 @@ NixOS theming is split into two worlds:
   `mkOutOfStoreSymlink`, includes, and reload scripts.
 
 Plywood joins them. You declare your appearance in Nix and pick schemes
-from the same `tinted-theming` gallery Stylix uses. Plywood then owns the
-theme state. You change the theme at runtime from the CLI or from apps such
-as [Screws](https://github.com/vk-hr/screws), and running apps reload. Each
-change is recorded in your config repo, so the next rebuild feeds it to
-Stylix. Stylix stays the base for static targets.
+from the same `tinted-theming` gallery Stylix uses. Each generation pins a
+theme. At runtime you preview other themes from the CLI or from apps such
+as [Screws](https://github.com/vk-hr/screws), and running apps reload, with
+no rebuild. When you like one, `plywood pin` records it in your config
+repo, and the next rebuild pins it and feeds it to Stylix. Stylix stays the
+base for static targets.
 
 ## Status
 
-Prototype. `apply`, `polarity`, `status`, `scheme list`, and `target list`
-work with three test targets: `kitty`, `btop`, and `palette-json`. The
-daemon, IPC, and Home Manager module are not built yet. See
-[`docs/concept.md`](docs/concept.md) for the design.
+Prototype. `apply`, `polarity`, `pin`, `reset`, `status`, `scheme list`,
+and `target list` work with three test targets: `kitty`, `btop`, and
+`palette-json`. The daemon, IPC, and Home Manager module are not built yet.
+See [`docs/concept.md`](docs/concept.md) for the design.
 
 ## Architecture
 
 1. **Home Manager / NixOS module** (planned). Wires one mutable include per
    enabled target into `~/.cache/plywood/rendered/`. Emits
-   `~/.config/plywood/manifest.json` with the state path, scheme
-   directories, declared appearance, and targets. Reads the recorded state
-   from your config repo and passes it to Stylix on rebuild.
-2. **Rust daemon / CLI (`plywood`).** Owns the theme state. Loads the
-   scheme, renders enabled targets atomically, records `theme-state.json`,
-   and starts reload actions without waiting on them.
+   `~/.config/plywood/manifest.json` with the state paths, scheme
+   directories, declared appearance, and targets. Pins the state file from
+   your config repo in the generation and passes it to Stylix. Applies the
+   pinned state at switch and boot.
+2. **Rust daemon / CLI (`plywood`).** Owns the preview and the repo state
+   file. Loads the scheme, renders enabled targets atomically, and starts
+   reload actions without waiting on them.
 3. **Clients.** The CLI, keybinds, and desktop shells such as Screws change
    the theme through `plywood`. Shells carry no app-specific templates.
 
 ## CLI
 
 ```sh
-plywood apply [SCHEME]           # slug or .yaml path; none = re-apply current
-plywood polarity toggle          # declared dark <-> light scheme
+plywood apply [SCHEME]           # preview; slug or .yaml path; none = re-apply
+plywood polarity toggle          # preview the declared dark <-> light scheme
 plywood polarity set <dark|light>
+plywood pin                      # record the theme on screen in your config repo
+plywood reset                    # drop the preview, back to the pinned theme
 plywood status [--json]
 plywood scheme list
 plywood target list
@@ -69,6 +73,29 @@ given with `--manifest` or `$PLYWOOD_MANIFEST`. See
 - `btop`
 
 Static targets (SDDM, Plymouth, Firefox, GRUB) stay on Stylix.
+
+## Pinning and previews
+
+Each generation pins a theme, so rolling back a generation rolls back the
+theme, and every boot starts with the pinned theme. Runtime changes are
+previews. They live in `~/.local/state/plywood/preview.json`, outside your
+repo, until `plywood reset` or the next switch or boot drops them.
+
+To keep a preview, run `plywood pin`, then rebuild. This needs:
+
+- **A writable checkout.** `statePath` must point into a checkout your user
+  can write, not a root-owned `/etc/nixos`. Its folder must already exist:
+  `plywood pin` refuses to create it, so a missing or unmounted checkout
+  fails loudly.
+- **A tracked state file.** `git add` it once, because flakes ignore
+  untracked files. Each pin then shows up as a change in your repo, and
+  other machines see it only after you commit it. Hosts that share one
+  repo share one theme unless each sets its own `statePath`.
+
+**Silent pin (`autoPin`, off by default).** Every theme change also writes
+the repo state file, so the next rebuild pins it without `plywood pin`, and
+a preview survives a reboot until then. The cost: any rebuild, even one for
+a package update, pins whatever you previewed last.
 
 ## Development
 

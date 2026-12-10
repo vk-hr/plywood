@@ -36,6 +36,7 @@ impl Fixture {
         let dir = std::env::temp_dir().join(format!("plywood-cli-{}-{name}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(dir.join("schemes")).unwrap();
+        fs::create_dir_all(dir.join("config-repo/plywood")).unwrap();
         fs::write(dir.join("schemes/test-dark.yaml"), DARK).unwrap();
         let light = DARK
             .replace("Test Dark", "Test Light")
@@ -46,6 +47,7 @@ impl Fixture {
             r#"{{
               "version": 1,
               "statePath": "config-repo/plywood/theme-state.json",
+              "previewPath": "state/preview.json",
               "renderedDir": "rendered",
               "schemeDirs": ["schemes"],
               "appearance": {{ "polarity": "dark", "dark": "test-dark", "light": "test-light" }},
@@ -59,6 +61,21 @@ impl Fixture {
         );
         fs::write(dir.join("manifest.json"), manifest).unwrap();
         Self { dir }
+    }
+
+    /// Adds top-level manifest fields, e.g. `"autoPin": true`.
+    fn manifest_fields(&self, fields: &str) {
+        let path = self.dir.join("manifest.json");
+        let json = fs::read_to_string(&path).unwrap().replacen(
+            "\"version\": 1,",
+            &format!("\"version\": 1, {fields},"),
+            1,
+        );
+        fs::write(path, json).unwrap();
+    }
+
+    fn exists(&self, path: &str) -> bool {
+        self.dir.join(path).exists()
     }
 
     fn run(&self, args: &[&str]) -> Output {
@@ -110,15 +127,19 @@ fn version_flag_prints_version() {
     );
 }
 
+const PREVIEW: &str = "state/preview.json";
+const REPO_STATE: &str = "config-repo/plywood/theme-state.json";
+
 #[test]
-fn apply_seeds_declared_appearance_and_toggles() {
+fn apply_renders_declared_appearance_without_writing_state() {
     let fx = Fixture::new("apply");
     let status = fx.ok(&["status"]);
-    assert!(status.contains("not written yet"), "{status}");
+    assert!(status.contains("source:   declared appearance"), "{status}");
+    assert!(status.contains("(not written yet)"), "{status}");
 
     let out = fx.ok(&["apply"]);
     assert!(
-        out.contains("applied test-dark (dark): rendered 3/3"),
+        out.contains("applied test-dark (dark, declared): rendered 3/3"),
         "{out}"
     );
     assert!(
@@ -137,28 +158,81 @@ fn apply_seeds_declared_appearance_and_toggles() {
         wait_for(&fx.dir.join("reloaded")),
         "kitty reload did not run"
     );
+    assert!(!fx.exists(PREVIEW));
+    assert!(!fx.exists(REPO_STATE));
+}
 
-    let state = fx.read("config-repo/plywood/theme-state.json");
-    assert!(state.contains(r#""polarity": "dark""#), "{state}");
-    assert!(state.contains(r#""base00": "1d2021""#), "{state}");
-
-    fx.ok(&["polarity", "toggle"]);
+#[test]
+fn preview_pin_and_reset() {
+    let fx = Fixture::new("preview");
+    let out = fx.ok(&["polarity", "toggle"]);
+    assert!(out.contains("test-light (light, preview)"), "{out}");
     assert!(
         fx.read("rendered/kitty.conf")
             .contains("background #f9f5d7")
     );
-    assert!(fx.ok(&["status"]).contains("polarity: light"));
+    assert!(fx.read(PREVIEW).contains(r#""polarity": "light""#));
+    assert!(!fx.exists(REPO_STATE));
+    let status = fx.ok(&["status"]);
+    assert!(status.contains("source:   preview"), "{status}");
 
-    fx.ok(&["apply", "test-dark"]);
+    let out = fx.ok(&["pin"]);
+    assert!(out.contains("pinned test-light"), "{out}");
+    assert!(fx.read(REPO_STATE).contains(r#""base00": "f9f5d7""#));
+    assert!(fx.ok(&["pin"]).contains("already holds test-light"));
+    assert!(fx.ok(&["status"]).contains("(holds this state)"));
+
+    let out = fx.ok(&["reset"]);
+    assert!(out.contains("test-dark (dark, declared)"), "{out}");
+    assert!(!fx.exists(PREVIEW));
     assert!(
-        fx.ok(&["status", "--json"])
-            .contains(r#""scheme": "test-dark""#)
+        fx.read("rendered/kitty.conf")
+            .contains("background #1d2021")
     );
-    fx.ok(&["polarity", "set", "light"]);
-    assert!(
-        fx.ok(&["status"])
-            .contains("scheme:   test-light (Test Light)")
-    );
+    // The pin stays until a rebuild picks it up.
+    assert!(fx.read(REPO_STATE).contains("test-light"));
+    assert!(fx.ok(&["status"]).contains("(holds another state)"));
+}
+
+#[test]
+fn returning_to_pinned_state_drops_preview() {
+    let fx = Fixture::new("return");
+    fx.ok(&["apply", "test-light"]);
+    assert!(fx.exists(PREVIEW));
+    let out = fx.ok(&["apply", "test-dark"]);
+    assert!(out.contains("(dark, declared)"), "{out}");
+    assert!(!fx.exists(PREVIEW));
+}
+
+#[test]
+fn generation_pinned_state_wins_over_appearance() {
+    let fx = Fixture::new("pinned");
+    fx.ok(&["apply", "test-light"]);
+    fx.ok(&["pin"]);
+    fs::copy(fx.dir.join(REPO_STATE), fx.dir.join("pinned.json")).unwrap();
+    fx.manifest_fields(r#""pinnedState": "pinned.json""#);
+
+    // The preview now matches the pinned state, so re-applying drops it.
+    let out = fx.ok(&["apply"]);
+    assert!(out.contains("test-light (light, pinned)"), "{out}");
+    assert!(!fx.exists(PREVIEW));
+
+    fx.ok(&["polarity", "toggle"]);
+    assert!(fx.ok(&["status"]).contains("scheme:   test-dark"));
+    fx.ok(&["reset"]);
+    let status = fx.ok(&["status"]);
+    assert!(status.contains("scheme:   test-light"), "{status}");
+    assert!(status.contains("pinned by this generation"), "{status}");
+}
+
+#[test]
+fn auto_pin_writes_repo_state_on_every_apply() {
+    let fx = Fixture::new("auto-pin");
+    fx.manifest_fields(r#""autoPin": true"#);
+    fx.ok(&["apply", "test-light"]);
+    assert!(fx.read(REPO_STATE).contains("test-light"));
+    fx.ok(&["reset"]);
+    assert!(fx.read(REPO_STATE).contains("test-dark"));
 }
 
 #[test]
@@ -177,7 +251,8 @@ fn unknown_scheme_fails_without_writing_state() {
     let out = fx.run(&["apply", "nope"]);
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("scheme `nope` not found"));
-    assert!(!fx.dir.join("config-repo/plywood/theme-state.json").exists());
+    assert!(!fx.exists(PREVIEW));
+    assert!(!fx.exists("rendered/kitty.conf"));
 }
 
 #[test]
@@ -195,16 +270,39 @@ fn set_same_polarity_keeps_runtime_scheme() {
 }
 
 #[test]
-fn broken_state_blocks_only_reapply() {
-    let fx = Fixture::new("broken-state");
-    let state = fx.dir.join("config-repo/plywood/theme-state.json");
-    fs::create_dir_all(state.parent().unwrap()).unwrap();
-    fs::write(&state, r#"{ "version": 1, "polarity": "ink" }"#).unwrap();
+fn broken_preview_blocks_only_reapply() {
+    let fx = Fixture::new("broken-preview");
+    let preview = fx.dir.join(PREVIEW);
+    fs::create_dir_all(preview.parent().unwrap()).unwrap();
+    fs::write(&preview, r#"{ "version": 1, "polarity": "ink" }"#).unwrap();
     assert!(!fx.run(&["apply"]).status.success());
-    fx.ok(&["apply", "test-dark"]);
+    fx.ok(&["apply", "test-light"]);
+    assert!(fx.read(PREVIEW).contains("test-light"));
+
+    fs::write(&preview, "garbage").unwrap();
+    fx.ok(&["reset"]);
+    assert!(!fx.exists(PREVIEW));
+}
+
+#[test]
+fn missing_repo_folder_fails_pin_and_auto_pin() {
+    let fx = Fixture::new("missing-repo");
+    fs::remove_dir_all(fx.dir.join("config-repo")).unwrap();
+    // Previews do not need the repo.
+    fx.ok(&["apply", "test-light"]);
+    let out = fx.run(&["pin"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("does not exist"));
+    assert!(!fx.exists("config-repo"));
+
+    // With autoPin, the apply fails before any rendered file changes.
+    fx.manifest_fields(r#""autoPin": true"#);
+    let out = fx.run(&["apply", "test-dark"]);
+    assert!(!out.status.success());
+    assert!(!fx.exists("config-repo"));
     assert!(
-        fx.read("config-repo/plywood/theme-state.json")
-            .contains("test-dark")
+        fx.read("rendered/kitty.conf")
+            .contains("background #f9f5d7")
     );
 }
 

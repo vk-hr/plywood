@@ -4,9 +4,10 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use plywood_core::engine::{self, Request};
+use plywood_core::engine::{self, Request, Source};
 use plywood_core::manifest::Manifest;
 use plywood_core::scheme::{self, Polarity};
+use plywood_core::state::ThemeState;
 use plywood_core::target::TemplateSource;
 use plywood_core::{Error, Result};
 use tracing_subscriber::EnvFilter;
@@ -26,20 +27,24 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
-    /// Apply a scheme: render targets, record state, and reload apps.
+    /// Preview a scheme: render targets and reload apps. No rebuild needed.
     Apply {
-        /// Scheme slug or path. When omitted, re-applies the recorded state
-        /// (or the declared appearance on first run).
+        /// Scheme slug or path. When omitted, re-applies the state on screen.
         scheme: Option<String>,
     },
-    /// Change the active polarity.
+    /// Preview the other polarity.
     Polarity {
         #[command(subcommand)]
         action: PolarityAction,
     },
-    /// Show the recorded theme state.
+    /// Write the state on screen to the repo state file. The next rebuild
+    /// pins it.
+    Pin,
+    /// Drop the preview and apply the state pinned by this generation.
+    Reset,
+    /// Show the state on screen and where it comes from.
     Status {
-        /// Print the state file as JSON.
+        /// Print the state as JSON.
         #[arg(long)]
         json: bool,
     },
@@ -127,6 +132,8 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Polarity {
             action: PolarityAction::Set { polarity },
         } => Request::SetPolarity(polarity.into()),
+        Command::Reset => Request::Reset,
+        Command::Pin => return pin(&load_manifest(cli.manifest)?),
         Command::Status { json } => return status(&load_manifest(cli.manifest)?, json),
         Command::Scheme {
             action: SchemeAction::List,
@@ -162,9 +169,10 @@ fn apply(manifest: &Manifest, request: &Request) -> Result<ExitCode> {
     let outcome = engine::apply(manifest, request)?;
     let total = manifest.targets.len();
     println!(
-        "applied {} ({}): rendered {}/{total} targets, started {} reloads",
+        "applied {} ({}, {}): rendered {}/{total} targets, started {} reloads",
         outcome.state.scheme,
         outcome.state.polarity,
+        outcome.source,
         outcome.rendered.len(),
         outcome.reloads_started,
     );
@@ -178,34 +186,46 @@ fn apply(manifest: &Manifest, request: &Request) -> Result<ExitCode> {
     })
 }
 
+fn pin(manifest: &Manifest) -> Result<ExitCode> {
+    let (state, changed) = engine::pin(manifest)?;
+    let path = manifest.state_path.display();
+    if changed {
+        println!(
+            "pinned {} to {path}; rebuild to make it part of the generation",
+            state.scheme
+        );
+    } else {
+        println!("{path} already holds {}", state.scheme);
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
 fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
-    let state = engine::current_state(manifest)?;
+    let current = engine::current_state(manifest)?;
+    let state = &current.state;
     if json {
-        let state = state.ok_or_else(|| Error::Io {
-            path: manifest.state_path.clone(),
-            source: std::io::ErrorKind::NotFound.into(),
-        })?;
         print!("{}", state.to_json());
         return Ok(ExitCode::SUCCESS);
     }
-    let path = manifest.state_path.display();
-    match state {
-        Some(state) => {
-            println!("scheme:   {} ({})", state.scheme, state.name);
-            println!("polarity: {}", state.polarity);
-            println!("system:   {}", state.system.as_str());
-            println!("state:    {path}");
-        }
-        None => {
-            let declared = &manifest.appearance;
-            println!("state:    {path} (not written yet; run `plywood apply`)");
-            println!(
-                "declared: {} {}",
-                declared.polarity,
-                declared.scheme_for(declared.polarity)?
-            );
-        }
-    }
+    println!("scheme:   {} ({})", state.scheme, state.name);
+    println!("polarity: {}", state.polarity);
+    println!("system:   {}", state.system.as_str());
+    let source = match (current.source, &manifest.pinned_state) {
+        (Source::Preview, _) => format!(
+            "preview at {} (`plywood pin` keeps it, `plywood reset` drops it)",
+            manifest.preview_path().display()
+        ),
+        (Source::Pinned, Some(path)) => format!("pinned by this generation ({})", path.display()),
+        _ => "declared appearance".to_string(),
+    };
+    println!("source:   {source}");
+    let repo = match ThemeState::load(&manifest.state_path) {
+        Ok(Some(saved)) if saved == *state => "holds this state",
+        Ok(Some(_)) => "holds another state",
+        Ok(None) => "not written yet",
+        Err(_) => "unreadable",
+    };
+    println!("repo:     {} ({repo})", manifest.state_path.display());
     println!("rendered: {}", manifest.rendered_dir().display());
     let names: Vec<_> = manifest.targets.iter().map(|t| t.name.as_str()).collect();
     println!("targets:  {}", names.join(", "));
@@ -260,6 +280,8 @@ mod tests {
             &["apply"],
             &["polarity", "toggle"],
             &["polarity", "set", "light"],
+            &["pin"],
+            &["reset"],
             &["status", "--json"],
             &["scheme", "list"],
             &["target", "list"],

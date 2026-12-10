@@ -1,7 +1,7 @@
 //! Target manifest.
 //!
 //! The Home Manager module (planned) emits `~/.config/plywood/manifest.json`.
-//! It declares the state file path, scheme directories, the user's declared
+//! It declares the state paths, scheme directories, the user's declared
 //! appearance, and the enabled targets. Relative paths resolve against the
 //! manifest's directory.
 
@@ -21,15 +21,28 @@ pub const VERSION: u32 = 1;
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Manifest {
     pub version: u32,
-    /// `theme-state.json`, normally inside the user's config repo.
+    /// Repo state file, inside the user's config repo. `plywood pin` writes
+    /// it, and the next rebuild pins it.
     pub state_path: PathBuf,
+    /// The generation's pinned state: a store copy of the repo state file.
+    /// When absent, the declared appearance is pinned.
+    #[serde(default)]
+    pub pinned_state: Option<PathBuf>,
+    /// Runtime preview. Defaults to `$XDG_STATE_HOME/plywood/preview.json`.
+    #[serde(default)]
+    pub preview_path: Option<PathBuf>,
+    /// Also write every applied state to `statePath`, so the next rebuild
+    /// pins it without `plywood pin`.
+    #[serde(default)]
+    pub auto_pin: bool,
     /// Where rendered files go. Defaults to `$XDG_CACHE_HOME/plywood/rendered`.
     #[serde(default)]
     pub rendered_dir: Option<PathBuf>,
     /// Directories searched for `<slug>.yaml` schemes, in order.
     #[serde(default)]
     pub scheme_dirs: Vec<PathBuf>,
-    /// The appearance the user declared in Nix. Seeds the first state.
+    /// The appearance the user declared in Nix. Pinned when the generation
+    /// pins no state file.
     pub appearance: Appearance,
     #[serde(default)]
     pub targets: Vec<TargetConfig>,
@@ -102,8 +115,15 @@ impl Manifest {
             }
         };
         resolve(&mut manifest.state_path);
-        if let Some(dir) = &mut manifest.rendered_dir {
-            resolve(dir);
+        for path in [
+            &mut manifest.pinned_state,
+            &mut manifest.preview_path,
+            &mut manifest.rendered_dir,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            resolve(path);
         }
         manifest.scheme_dirs.iter_mut().for_each(resolve);
         let appearance = &mut manifest.appearance;
@@ -133,6 +153,15 @@ impl Manifest {
             }
         }
         Ok(manifest)
+    }
+
+    pub fn preview_path(&self) -> PathBuf {
+        self.preview_path
+            .clone()
+            .or_else(|| {
+                xdg_dir("XDG_STATE_HOME", ".local/state").map(|d| d.join("plywood/preview.json"))
+            })
+            .unwrap_or_else(|| PathBuf::from("plywood-preview.json"))
     }
 
     pub fn rendered_dir(&self) -> PathBuf {
@@ -166,6 +195,8 @@ mod tests {
             r#"{
               "version": 1,
               "statePath": "state/theme-state.json",
+              "pinnedState": "pinned.json",
+              "previewPath": "preview/preview.json",
               "renderedDir": "rendered",
               "schemeDirs": ["schemes"],
               "appearance": { "polarity": "dark", "dark": "gruvbox-dark-hard" },
@@ -175,6 +206,9 @@ mod tests {
         .unwrap();
         let manifest = Manifest::load(&path).unwrap();
         assert_eq!(manifest.state_path, dir.join("state/theme-state.json"));
+        assert_eq!(manifest.pinned_state, Some(dir.join("pinned.json")));
+        assert_eq!(manifest.preview_path(), dir.join("preview/preview.json"));
+        assert!(!manifest.auto_pin);
         assert_eq!(manifest.scheme_dirs, [dir.join("schemes")]);
         assert_eq!(
             manifest.targets().unwrap()[0].output,

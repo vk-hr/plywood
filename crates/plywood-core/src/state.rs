@@ -1,8 +1,13 @@
 //! Persisted theme state.
 //!
-//! Plywood owns `theme-state.json` and is its only writer. The file lives in
-//! the user's config repo (the manifest's `statePath`), so runtime changes
-//! are recorded and later Nix rebuilds feed them to Stylix.
+//! One schema serves three files:
+//! - the preview (`previewPath`), written by runtime changes;
+//! - the repo state file (`statePath`) in the user's config repo, written by
+//!   `plywood pin`, or by every apply with `autoPin`;
+//! - the pinned state (`pinnedState`), the generation's read-only copy of
+//!   the repo state file.
+//!
+//! Plywood is the only writer of the first two.
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -53,7 +58,7 @@ impl ThemeState {
     }
 
     /// Validates the stored palette and returns it as a [`Scheme`].
-    pub fn to_scheme(&self, origin: &Path) -> Result<Scheme> {
+    pub fn to_scheme(&self, origin: &str) -> Result<Scheme> {
         let raw = RawScheme {
             slug: self.scheme.clone(),
             name: Some(self.name.clone()),
@@ -62,7 +67,7 @@ impl ThemeState {
             variant: Some(self.polarity.as_str()),
             palette: &self.palette,
         };
-        Scheme::from_raw(raw, &origin.display().to_string())
+        Scheme::from_raw(raw, origin)
     }
 
     /// Loads the state file. Returns `None` when it does not exist yet.
@@ -91,9 +96,31 @@ impl ThemeState {
         json
     }
 
-    /// Writes the state file atomically.
+    /// Writes the state file atomically, creating missing folders.
     pub fn save(&self, path: &Path) -> Result<()> {
         write_atomic(path, self.to_json().as_bytes())
+    }
+
+    /// Writes the repo state file. Returns `false` when the file already
+    /// holds this state, so the file and its git status stay untouched. The
+    /// folder must already exist: creating it would hide a missing or
+    /// unmounted checkout.
+    pub fn save_to_repo(&self, path: &Path) -> Result<bool> {
+        let dir = match path.parent() {
+            Some(dir) if !dir.as_os_str().is_empty() => dir,
+            _ => Path::new("."),
+        };
+        if !dir.is_dir() {
+            return Err(Error::StateDirMissing {
+                dir: dir.to_path_buf(),
+            });
+        }
+        let json = self.to_json();
+        if std::fs::read_to_string(path).is_ok_and(|old| old == json) {
+            return Ok(false);
+        }
+        write_atomic(path, json.as_bytes())?;
+        Ok(true)
     }
 }
 
@@ -113,6 +140,23 @@ mod tests {
         let loaded = ThemeState::load(&path).unwrap().unwrap();
         assert_eq!(loaded, state);
         assert_eq!(loaded.palette["base00"], "1d2021");
-        assert_eq!(loaded.to_scheme(&path).unwrap(), scheme);
+        assert_eq!(loaded.to_scheme("theme-state.json").unwrap(), scheme);
+    }
+
+    #[test]
+    fn save_to_repo_needs_folder_and_skips_unchanged() {
+        let scheme = Scheme::from_yaml("gruvbox", GRUVBOX_DARK, Path::new("g.yaml")).unwrap();
+        let state = ThemeState::from_scheme(&scheme, None);
+        let dir = temp_dir("state-repo");
+        let missing = dir.join("not-mounted");
+        let err = state
+            .save_to_repo(&missing.join("theme-state.json"))
+            .unwrap_err();
+        assert!(matches!(err, Error::StateDirMissing { .. }), "{err}");
+        assert!(!missing.exists());
+
+        let path = dir.join("theme-state.json");
+        assert!(state.save_to_repo(&path).unwrap());
+        assert!(!state.save_to_repo(&path).unwrap());
     }
 }

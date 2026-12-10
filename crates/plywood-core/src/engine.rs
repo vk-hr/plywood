@@ -1,8 +1,20 @@
-//! The apply pipeline: resolve a scheme, render targets, persist state,
-//! start reloads.
+//! The apply pipeline: resolve a scheme, record it, render targets, start
+//! reloads.
+//!
+//! The generation pins a state (`pinnedState`, or the declared appearance).
+//! Runtime changes are previews: they go to `previewPath` and show on screen
+//! until `reset` or the next activation drops them. `pin` copies the state on
+//! screen to the repo state file (`statePath`), and the next rebuild pins it.
+//! With `autoPin`, every apply also writes the repo state file.
 //!
 //! The CLI calls this directly for now. The daemon will call the same code
 //! once it exists.
+
+use std::collections::BTreeMap;
+use std::fmt;
+use std::fs::{self, File, OpenOptions};
+use std::io::ErrorKind;
+use std::path::Path;
 
 use crate::manifest::Manifest;
 use crate::render;
@@ -10,13 +22,11 @@ use crate::scheme::{Polarity, Scheme};
 use crate::state::ThemeState;
 use crate::target::Target;
 use crate::{Error, Result, io_error, reload, write_atomic};
-use std::fs::{self, File, OpenOptions};
-use std::path::Path;
 
 /// What to apply.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Request {
-    /// Re-apply the recorded state, or the declared appearance if none.
+    /// Re-apply the state on screen: the preview, else the pinned state.
     Current,
     /// Apply a scheme by slug or path.
     Scheme(String),
@@ -24,58 +34,117 @@ pub enum Request {
     SetPolarity(Polarity),
     /// Switch to the declared scheme for the other polarity.
     TogglePolarity,
+    /// Drop the preview and apply the pinned state.
+    Reset,
+}
+
+/// Where the state on screen comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    /// A runtime change the generation does not pin.
+    Preview,
+    /// The generation's pinned state file.
+    Pinned,
+    /// The declared appearance; the generation pins no state file.
+    Declared,
+}
+
+impl fmt::Display for Source {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Preview => "preview",
+            Self::Pinned => "pinned",
+            Self::Declared => "declared",
+        })
+    }
+}
+
+/// A theme state and where it comes from.
+#[derive(Clone, Debug)]
+pub struct Current {
+    pub state: ThemeState,
+    pub source: Source,
 }
 
 /// Result of an apply. Target failures do not stop other targets.
 #[derive(Debug)]
 pub struct Outcome {
     pub state: ThemeState,
+    pub source: Source,
     pub rendered: Vec<String>,
     pub reloads_started: usize,
     pub failures: Vec<Error>,
 }
 
-/// Loads the recorded state, if any.
-pub fn current_state(manifest: &Manifest) -> Result<Option<ThemeState>> {
-    ThemeState::load(&manifest.state_path)
+/// The state the current generation pins.
+pub fn pinned_state(manifest: &Manifest) -> Result<Current> {
+    if let Some(path) = &manifest.pinned_state {
+        let state = ThemeState::load(path)?.ok_or_else(|| Error::Io {
+            path: path.clone(),
+            source: ErrorKind::NotFound.into(),
+        })?;
+        return Ok(Current {
+            state,
+            source: Source::Pinned,
+        });
+    }
+    let scheme = declared(manifest, manifest.appearance.polarity)?;
+    Ok(Current {
+        state: ThemeState::from_scheme(&scheme, None),
+        source: Source::Declared,
+    })
+}
+
+/// The state on screen: the preview if there is one, else the pinned state.
+pub fn current_state(manifest: &Manifest) -> Result<Current> {
+    match ThemeState::load(&manifest.preview_path())? {
+        Some(state) => Ok(Current {
+            state,
+            source: Source::Preview,
+        }),
+        None => pinned_state(manifest),
+    }
 }
 
 pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
     let _lock = lock(&manifest.rendered_dir())?;
-    // A broken state file only blocks re-applying it. Explicit requests
-    // replace it.
-    let previous = match current_state(manifest) {
+    let pinned = pinned_state(manifest)?;
+    let preview_path = manifest.preview_path();
+    // A broken preview only blocks re-applying it. Other requests replace it.
+    let preview = match ThemeState::load(&preview_path) {
         Ok(state) => state,
         Err(err) if *request != Request::Current => {
-            tracing::warn!(error = %err, "ignoring unreadable state file");
+            tracing::warn!(error = %err, "ignoring unreadable preview");
             None
         }
         Err(err) => return Err(err),
     };
-    let declared = |polarity: Polarity| {
-        let name = manifest.appearance.scheme_for(polarity)?;
-        Scheme::find(name, &manifest.scheme_dirs)
+    let (base, origin) = match preview {
+        Some(state) if *request != Request::Reset => (state, preview_path.display().to_string()),
+        _ => (pinned.state.clone(), pinned_origin(manifest)),
     };
-    let recorded = |state: &ThemeState| state.to_scheme(&manifest.state_path);
-    let scheme = match (request, &previous) {
-        (Request::Current, Some(state)) => recorded(state)?,
-        (Request::Current, None) => declared(manifest.appearance.polarity)?,
-        (Request::Scheme(name), _) => Scheme::find(name, &manifest.scheme_dirs)?,
+    let scheme = match request {
+        Request::Current | Request::Reset => base.to_scheme(&origin)?,
+        Request::Scheme(name) => Scheme::find(name, &manifest.scheme_dirs)?,
         // Already in that polarity: keep a scheme chosen at runtime.
-        (Request::SetPolarity(polarity), Some(state)) if state.polarity == *polarity => {
-            recorded(state)?
-        }
-        (Request::SetPolarity(polarity), _) => declared(*polarity)?,
-        (Request::TogglePolarity, state) => {
-            let current = state
-                .as_ref()
-                .map_or(manifest.appearance.polarity, |state| state.polarity);
-            declared(current.toggle())?
-        }
+        Request::SetPolarity(polarity) if base.polarity == *polarity => base.to_scheme(&origin)?,
+        Request::SetPolarity(polarity) => declared(manifest, *polarity)?,
+        Request::TogglePolarity => declared(manifest, base.polarity.toggle())?,
     };
-    let wallpaper = previous.and_then(|state| state.wallpaper);
-    let state = ThemeState::from_scheme(&scheme, wallpaper);
+    let state = ThemeState::from_scheme(&scheme, base.wallpaper);
     let targets = manifest.targets()?;
+
+    // Record before rendering: a failed write must leave rendered files alone.
+    if manifest.auto_pin {
+        state.save_to_repo(&manifest.state_path)?;
+    }
+    let source = if state == pinned.state {
+        remove_preview(&preview_path)?;
+        pinned.source
+    } else {
+        state.save(&preview_path)?;
+        Source::Preview
+    };
 
     let vars = render::variables(&scheme);
     let mut failures = Vec::new();
@@ -89,8 +158,6 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
             }
         }
     }
-
-    state.save(&manifest.state_path)?;
 
     let mut reloads_started = 0;
     for target in &rendered {
@@ -109,10 +176,39 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
     let rendered = rendered.iter().map(|t| t.name.clone()).collect();
     Ok(Outcome {
         state,
+        source,
         rendered,
         reloads_started,
         failures,
     })
+}
+
+/// Writes the state on screen to the repo state file, so the next rebuild
+/// pins it. Returns the state and whether the file changed.
+pub fn pin(manifest: &Manifest) -> Result<(ThemeState, bool)> {
+    let _lock = lock(&manifest.rendered_dir())?;
+    let current = current_state(manifest)?;
+    let changed = current.state.save_to_repo(&manifest.state_path)?;
+    Ok((current.state, changed))
+}
+
+fn declared(manifest: &Manifest, polarity: Polarity) -> Result<Scheme> {
+    let name = manifest.appearance.scheme_for(polarity)?;
+    Scheme::find(name, &manifest.scheme_dirs)
+}
+
+fn pinned_origin(manifest: &Manifest) -> String {
+    manifest.pinned_state.as_ref().map_or_else(
+        || "declared appearance".to_string(),
+        |path| path.display().to_string(),
+    )
+}
+
+fn remove_preview(path: &Path) -> Result<()> {
+    match fs::remove_file(path) {
+        Err(err) if err.kind() != ErrorKind::NotFound => Err(io_error(path)(err)),
+        _ => Ok(()),
+    }
 }
 
 /// Serializes applies across processes. The lock lives in the rendered dir,
@@ -130,7 +226,7 @@ fn lock(rendered_dir: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn render_target(target: &Target, vars: &std::collections::BTreeMap<String, String>) -> Result<()> {
+fn render_target(target: &Target, vars: &BTreeMap<String, String>) -> Result<()> {
     let template = target.template.read()?;
     let text = render::render(&template, vars).map_err(|reason| Error::Target {
         target: target.name.clone(),
