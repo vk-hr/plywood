@@ -3,10 +3,24 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # Used only by checks. Users bring their own.
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    stylix = {
+      url = "github:nix-community/stylix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      home-manager,
+      stylix,
+    }:
     let
       systems = [
         "x86_64-linux"
@@ -44,8 +58,22 @@
         plywood = final.callPackage ./nix/package.nix { };
       };
 
+      homeManagerModules.default =
+        { lib, pkgs, ... }:
+        {
+          imports = [ ./nix/home-module.nix ];
+          programs.plywood.package = lib.mkDefault self.packages.${pkgs.stdenv.hostPlatform.system}.plywood;
+        };
+
+      lib = import ./nix/lib.nix { inherit (nixpkgs) lib; };
+
       checks = forAllSystems (pkgs: {
         plywood = self.packages.${pkgs.stdenv.hostPlatform.system}.plywood;
+        home-module = import ./nix/tests/home-module.nix {
+          inherit pkgs home-manager stylix;
+          homeModule = self.homeManagerModules.default;
+          plywood = self.packages.${pkgs.stdenv.hostPlatform.system}.plywood;
+        };
       });
 
       formatter = forAllSystems (pkgs: pkgs.nixfmt);

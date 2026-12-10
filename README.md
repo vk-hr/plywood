@@ -26,12 +26,13 @@ base for static targets.
 
 Prototype. `apply`, `polarity`, `pin`, `reset`, `status`, `scheme list`,
 and `target list` work with three test targets: `kitty`, `btop`, and
-`palette-json`. The daemon, IPC, and Home Manager module are not built yet.
-See [`docs/concept.md`](docs/concept.md) for the design.
+`palette-json`. The Home Manager module themes kitty and btop and feeds
+Stylix. The daemon and IPC are not built yet. See
+[`docs/concept.md`](docs/concept.md) for the design.
 
 ## Architecture
 
-1. **Home Manager / NixOS module** (planned). Wires one mutable include per
+1. **Home Manager module.** Wires one mutable include per
    enabled target into `~/.cache/plywood/rendered/`. Emits
    `~/.config/plywood/manifest.json` with the state paths, scheme
    directories, declared appearance, and targets. Pins the state file from
@@ -42,6 +43,36 @@ See [`docs/concept.md`](docs/concept.md) for the design.
    reload actions without waiting on them.
 3. **Clients.** The CLI, keybinds, and desktop shells such as Screws change
    the theme through `plywood`. Shells carry no app-specific templates.
+
+## Setup
+
+Add Plywood to your flake inputs and import
+`plywood.homeManagerModules.default`:
+
+```nix
+programs.plywood = {
+  enable = true;
+  appearance = {
+    polarity = "dark";
+    dark = "gruvbox-dark-hard";
+    light = "gruvbox-light-hard";
+  };
+  # A writable checkout of this config. The folder must exist.
+  statePath = "/home/me/nixos-config/plywood/theme-state.json";
+  # Uncomment after the first `plywood pin` and `git add`:
+  # stateFile = ./plywood/theme-state.json;
+};
+```
+
+Kitty and btop are themed when `programs.kitty` or `programs.btop` is
+enabled. With Stylix imported, Plywood sets `stylix.base16Scheme` and
+`stylix.polarity` from the pinned theme and turns off Stylix colors for the
+apps it themes. Stylix keeps their fonts. For NixOS-level Stylix (boot
+loader, login screen), use the same file:
+
+```nix
+stylix = plywood.lib.stylixFromState ./plywood/theme-state.json // { enable = true; };
+```
 
 ## CLI
 

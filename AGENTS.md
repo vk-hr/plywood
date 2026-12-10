@@ -23,8 +23,8 @@ work. Do not edit it unless asked.
 
 Status: prototype. `apply`, `polarity`, `pin`, `reset`, `status`,
 `scheme list`, and `target list` work with three test targets. `daemon` and
-`ipc` are stubs.
-The Home Manager module is not built yet.
+`ipc` are stubs. The Home Manager module themes kitty and btop and feeds
+Stylix.
 
 ## Repo layout
 
@@ -42,13 +42,16 @@ crates/plywood-core/    library: domain model and engine
   src/ipc.rs            stub: client protocol
   templates/            built-in target templates
 crates/plywood/         binary `plywood`: every layer is a subcommand
-flake.nix               packages, apps, overlay, devShell, checks, formatter
+flake.nix               packages, apps, overlay, homeManagerModules, lib,
+                        devShell, checks, formatter
 nix/package.nix         rustPlatform.buildRustPackage derivation
+nix/home-module.nix     Home Manager module `programs.plywood`
+nix/lib.nix             state file -> Stylix settings (flake output `lib`)
+nix/tests/              module eval check and its pinned-state fixture
 docs/concept.md         product concept
 ```
 
-Planned, not built yet: a Home Manager module (`nix/home-module.nix`, exported
-as `homeManagerModules.default`).
+The `home-manager` and `stylix` flake inputs exist only for checks.
 
 ## CLI
 
@@ -113,14 +116,14 @@ daemon exists, the CLI should go through IPC when a daemon is running.
 The generation pins the theme. Runtime changes are previews.
 
 - **Pinned state:** `pinnedState`, or the declared `appearance` when it is
-  unset. Read-only. The planned Home Manager module bakes the repo state
-  file into the store and reads it with `builtins.fromJSON` to set
-  `stylix.base16Scheme` and `stylix.polarity`.
+  unset. Read-only. The Home Manager module copies `stateFile` into the
+  store and reads it with `lib.importJSON` to set `stylix.base16Scheme` and
+  `stylix.polarity`.
 - **Preview:** `apply` and `polarity` write `previewPath`. The screen shows
   the preview if there is one, else the pinned state. An apply that lands
   on the pinned state removes the preview. `reset` drops it.
-- **Activation (planned):** the Home Manager module runs `plywood reset` at
-  switch and boot, so the generation decides the theme after both. With
+- **Activation:** the Home Manager module runs `plywood reset` at switch
+  and boot, so the generation decides the theme after both. With
   `autoPin`, it runs bare `plywood apply` instead: an unbuilt preview then
   survives a reboot, and a rebuild drops it once it equals the new pinned
   state. An explicit `reset` with `autoPin` writes the pinned state back to
@@ -162,6 +165,40 @@ The generation pins the theme. Runtime changes are previews.
   pick from installed fonts, so the module will install a
   `programs.plywood.fonts.candidates` list, and pinning a font sets Stylix's
   font.
+
+## Home Manager module
+
+`programs.plywood` (`nix/home-module.nix`, flake output
+`homeManagerModules.default`):
+
+- `appearance.{polarity,dark,light}`, `statePath` (absolute string),
+  `stateFile` (flake path, null until the first pin), `autoPin`,
+  `schemeDirs` (default `${pkgs.base16-schemes}/share/themes`),
+  `targets.{kitty,btop}.enable` (default: the program's own `enable`), and
+  `stylix.enable` (default: whether the Stylix module is imported).
+- Writes the manifest with explicit `renderedDir` and `previewPath`, so
+  activation does not depend on XDG variables.
+- Activation runs after `linkGeneration` with the store manifest path. It is
+  non-fatal: a failure prints a warning. A `plywood-login` user service runs
+  the same command at login, for standalone Home Manager without boot
+  activation. Unchanged outputs are not rewritten or reloaded, so repeat
+  runs are cheap.
+- kitty: `include <renderedDir>/kitty.conf` appended with `mkAfter`. kitty
+  logs and ignores a missing include.
+- btop: `~/.config/btop/themes/plywood.theme` links out of the store to the
+  rendered file, and `color_theme = "plywood"`. btop only reads themes from
+  its themes folders.
+- Stylix: sets `base16Scheme` (from the state file via `nix/lib.nix`, or the
+  declared scheme's YAML path) and `polarity`, and sets
+  `stylix.targets.<target>.colors.enable = false` for targets Plywood
+  themes, so Stylix keeps their fonts and opacity. This needs a Stylix
+  version whose targets use `mkTarget`. Stylix options are only set under
+  `optionalAttrs (options ? stylix)`, so the module works without Stylix.
+- When Stylix gets the declared scheme (no `stateFile`), a scheme missing
+  from `schemeDirs` fails evaluation. Finding it reads `base16-schemes` at
+  eval time, as Stylix's own `base16Scheme` path does.
+- NixOS-level Stylix (static targets) can use
+  `plywood.lib.stylixFromState ./plywood/theme-state.json`.
 
 ## Templates and targets
 
