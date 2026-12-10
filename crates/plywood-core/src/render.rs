@@ -1,0 +1,117 @@
+//! Template rendering.
+//!
+//! Supports the variable subset of Mustache that tinted-theming templates
+//! use: `{{var}}`, `{{{var}}}`, and `{{! comments }}`. Variable names follow
+//! the tinted-theming builder spec (`base0A-hex`, `scheme-variant`, ...), so
+//! a full Mustache engine can replace this without changing templates.
+//! Sections are not supported yet. Unknown variables are errors.
+
+use std::collections::BTreeMap;
+
+use crate::scheme::{Polarity, Scheme};
+
+/// Builds the template variables for a scheme.
+pub fn variables(scheme: &Scheme) -> BTreeMap<String, String> {
+    let mut vars = BTreeMap::new();
+    let mut set = |key: String, value: String| vars.insert(key, value);
+    set("scheme-name".into(), scheme.name.clone());
+    set("scheme-author".into(), scheme.author.clone());
+    set("scheme-slug".into(), scheme.slug.clone());
+    set("scheme-system".into(), scheme.system.as_str().into());
+    set("scheme-variant".into(), scheme.polarity.as_str().into());
+    let light = scheme.polarity == Polarity::Light;
+    set("scheme-is-light-variant".into(), light.to_string());
+    set("scheme-is-dark-variant".into(), (!light).to_string());
+    for (key, color) in &scheme.palette {
+        let hex = color.hex();
+        set(format!("{key}-hex"), hex.clone());
+        for (i, channel) in ["r", "g", "b"].into_iter().enumerate() {
+            let value = color.0[i];
+            set(format!("{key}-hex-{channel}"), hex[i * 2..i * 2 + 2].into());
+            set(format!("{key}-rgb-{channel}"), value.to_string());
+            set(
+                format!("{key}-dec-{channel}"),
+                format!("{:.4}", f64::from(value) / 255.0),
+            );
+        }
+    }
+    vars
+}
+
+/// Renders `template` with `vars`. Returns a readable reason on failure.
+pub fn render(template: &str, vars: &BTreeMap<String, String>) -> Result<String, String> {
+    let mut out = String::with_capacity(template.len());
+    let mut rest = template;
+    while let Some(start) = rest.find("{{") {
+        out.push_str(&rest[..start]);
+        let tag = &rest[start..];
+        let (inner, len) = if let Some(body) = tag.strip_prefix("{{{") {
+            let end = body.find("}}}").ok_or("unclosed `{{{`")?;
+            (&body[..end], end + 6)
+        } else {
+            let end = tag[2..].find("}}").ok_or("unclosed `{{`")?;
+            (&tag[2..2 + end], end + 4)
+        };
+        let name = inner.trim();
+        match name.chars().next() {
+            Some('!') => {}
+            Some('#' | '^' | '/' | '>' | '=' | '&') => {
+                return Err(format!("unsupported Mustache tag `{{{{{name}}}}}`"));
+            }
+            _ => out.push_str(
+                vars.get(name)
+                    .ok_or_else(|| format!("unknown variable `{name}`"))?,
+            ),
+        }
+        rest = &tag[len..];
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scheme::tests::GRUVBOX_DARK;
+    use crate::target::BUILTINS;
+    use std::path::Path;
+
+    fn gruvbox_vars() -> BTreeMap<String, String> {
+        let scheme = Scheme::from_yaml("gruvbox", GRUVBOX_DARK, Path::new("g.yaml")).unwrap();
+        variables(&scheme)
+    }
+
+    #[test]
+    fn substitutes_variables() {
+        let vars = gruvbox_vars();
+        let out = render(
+            "bg #{{base00-hex}} {{{ scheme-variant }}}{{! note }}",
+            &vars,
+        );
+        assert_eq!(out.unwrap(), "bg #1d2021 dark");
+        assert_eq!(vars["base0A-rgb-r"], "250");
+        assert_eq!(vars["base0A-hex-g"], "bd");
+    }
+
+    #[test]
+    fn rejects_unknown_variables_and_sections() {
+        let vars = gruvbox_vars();
+        assert!(
+            render("{{base99-hex}}", &vars)
+                .unwrap_err()
+                .contains("base99-hex")
+        );
+        assert!(render("{{#x}}{{/x}}", &vars).is_err());
+        assert!(render("{{base00-hex", &vars).is_err());
+    }
+
+    #[test]
+    fn builtin_templates_render() {
+        let vars = gruvbox_vars();
+        for builtin in BUILTINS {
+            let out = render(builtin.template, &vars)
+                .unwrap_or_else(|err| panic!("{}: {err}", builtin.name));
+            assert!(out.contains("1d2021"), "{}", builtin.name);
+        }
+    }
+}

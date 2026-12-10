@@ -1,0 +1,118 @@
+//! Persisted theme state.
+//!
+//! Plywood owns `theme-state.json` and is its only writer. The file lives in
+//! the user's config repo (the manifest's `statePath`), so runtime changes
+//! are recorded and later Nix rebuilds feed them to Stylix.
+
+use std::collections::BTreeMap;
+use std::io::ErrorKind;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+use crate::scheme::{Polarity, RawScheme, Scheme, System};
+use crate::{Error, Result, check_version, write_atomic};
+
+/// Current `theme-state.json` schema version.
+pub const VERSION: u32 = 1;
+
+/// The on-disk theme state.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ThemeState {
+    pub version: u32,
+    /// Scheme slug, as passed to `plywood apply`.
+    pub scheme: String,
+    /// Human-readable scheme name.
+    pub name: String,
+    pub author: String,
+    pub system: System,
+    pub polarity: Polarity,
+    /// `base00`..`base0F` (plus `base10`..`base17` for Base24), bare
+    /// lowercase hex without `#`.
+    pub palette: BTreeMap<String, String>,
+    pub wallpaper: Option<String>,
+}
+
+impl ThemeState {
+    pub fn from_scheme(scheme: &Scheme, wallpaper: Option<String>) -> Self {
+        Self {
+            version: VERSION,
+            scheme: scheme.slug.clone(),
+            name: scheme.name.clone(),
+            author: scheme.author.clone(),
+            system: scheme.system,
+            polarity: scheme.polarity,
+            palette: scheme
+                .palette
+                .iter()
+                .map(|(key, color)| (key.clone(), color.hex()))
+                .collect(),
+            wallpaper,
+        }
+    }
+
+    /// Validates the stored palette and returns it as a [`Scheme`].
+    pub fn to_scheme(&self, origin: &Path) -> Result<Scheme> {
+        let raw = RawScheme {
+            slug: self.scheme.clone(),
+            name: Some(self.name.clone()),
+            author: Some(self.author.clone()),
+            system: Some(self.system.as_str()),
+            variant: Some(self.polarity.as_str()),
+            palette: &self.palette,
+        };
+        Scheme::from_raw(raw, &origin.display().to_string())
+    }
+
+    /// Loads the state file. Returns `None` when it does not exist yet.
+    pub fn load(path: &Path) -> Result<Option<Self>> {
+        let json = match std::fs::read_to_string(path) {
+            Ok(json) => json,
+            Err(err) if err.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(source) => {
+                return Err(Error::Io {
+                    path: path.to_path_buf(),
+                    source,
+                });
+            }
+        };
+        check_version(&json, path, VERSION)?;
+        let state = serde_json::from_str(&json).map_err(|source| Error::Json {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        Ok(Some(state))
+    }
+
+    pub fn to_json(&self) -> String {
+        let mut json = serde_json::to_string_pretty(self).expect("state serializes");
+        json.push('\n');
+        json
+    }
+
+    /// Writes the state file atomically.
+    pub fn save(&self, path: &Path) -> Result<()> {
+        write_atomic(path, self.to_json().as_bytes())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scheme::tests::GRUVBOX_DARK;
+    use crate::testutil::temp_dir;
+
+    #[test]
+    fn round_trips_through_disk() {
+        let scheme = Scheme::from_yaml("gruvbox", GRUVBOX_DARK, Path::new("g.yaml")).unwrap();
+        let state = ThemeState::from_scheme(&scheme, None);
+        let path = temp_dir("state").join("theme-state.json");
+        assert_eq!(ThemeState::load(&path).unwrap(), None);
+        state.save(&path).unwrap();
+        let loaded = ThemeState::load(&path).unwrap().unwrap();
+        assert_eq!(loaded, state);
+        assert_eq!(loaded.palette["base00"], "1d2021");
+        assert_eq!(loaded.to_scheme(&path).unwrap(), scheme);
+    }
+}

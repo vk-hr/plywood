@@ -1,0 +1,20 @@
+[package]
+name = "plywood"
+description = "Live theming daemon and CLI for NixOS and Home Manager"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "plywood"
+path = "src/main.rs"
+
+[dependencies]
+plywood-core.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
