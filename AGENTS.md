@@ -259,7 +259,7 @@ direnv exec . cargo run -- --manifest path/to/manifest.json status
 direnv exec . cargo test --workspace
 nix build            # builds .#plywood and runs its tests
 nix flake check
-nix fmt              # nixfmt for *.nix
+nix fmt              # nixfmt-tree: formats every *.nix file
 ```
 
 Flakes ignore untracked files. `git add` new files before running `nix`
