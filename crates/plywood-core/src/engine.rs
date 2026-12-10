@@ -71,7 +71,9 @@ pub struct Current {
 pub struct Outcome {
     pub state: ThemeState,
     pub source: Source,
-    pub rendered: Vec<String>,
+    /// Targets whose output changed. Unchanged targets are not rewritten or
+    /// reloaded.
+    pub updated: Vec<String>,
     pub reloads_started: usize,
     pub failures: Vec<Error>,
 }
@@ -148,10 +150,11 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
 
     let vars = render::variables(&scheme);
     let mut failures = Vec::new();
-    let mut rendered = Vec::new();
+    let mut updated = Vec::new();
     for target in &targets {
         match render_target(target, &vars) {
-            Ok(()) => rendered.push(target),
+            Ok(true) => updated.push(target),
+            Ok(false) => {}
             Err(err) => {
                 tracing::warn!(target = %target.name, error = %err, "render failed");
                 failures.push(err);
@@ -160,7 +163,7 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
     }
 
     let mut reloads_started = 0;
-    for target in &rendered {
+    for target in &updated {
         if target.reload.is_empty() {
             continue;
         }
@@ -173,11 +176,11 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
         }
     }
 
-    let rendered = rendered.iter().map(|t| t.name.clone()).collect();
+    let updated = updated.iter().map(|t| t.name.clone()).collect();
     Ok(Outcome {
         state,
         source,
-        rendered,
+        updated,
         reloads_started,
         failures,
     })
@@ -226,11 +229,17 @@ fn lock(rendered_dir: &Path) -> Result<File> {
     Ok(file)
 }
 
-fn render_target(target: &Target, vars: &BTreeMap<String, String>) -> Result<()> {
+/// Renders one target. Returns `false` when the output already holds the
+/// result, so the file is not rewritten and the app is not reloaded.
+fn render_target(target: &Target, vars: &BTreeMap<String, String>) -> Result<bool> {
     let template = target.template.read()?;
     let text = render::render(&template, vars).map_err(|reason| Error::Target {
         target: target.name.clone(),
         reason,
     })?;
-    write_atomic(&target.output, text.as_bytes())
+    if fs::read(&target.output).is_ok_and(|old| old == text.as_bytes()) {
+        return Ok(false);
+    }
+    write_atomic(&target.output, text.as_bytes())?;
+    Ok(true)
 }

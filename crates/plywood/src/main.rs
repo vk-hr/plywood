@@ -169,11 +169,11 @@ fn apply(manifest: &Manifest, request: &Request) -> Result<ExitCode> {
     let outcome = engine::apply(manifest, request)?;
     let total = manifest.targets.len();
     println!(
-        "applied {} ({}, {}): rendered {}/{total} targets, started {} reloads",
+        "applied {} ({}, {}): updated {}/{total} targets, started {} reloads",
         outcome.state.scheme,
         outcome.state.polarity,
         outcome.source,
-        outcome.rendered.len(),
+        outcome.updated.len(),
         outcome.reloads_started,
     );
     for err in &outcome.failures {

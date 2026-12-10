@@ -139,7 +139,7 @@ fn apply_renders_declared_appearance_without_writing_state() {
 
     let out = fx.ok(&["apply"]);
     assert!(
-        out.contains("applied test-dark (dark, declared): rendered 3/3"),
+        out.contains("applied test-dark (dark, declared): updated 3/3"),
         "{out}"
     );
     assert!(
@@ -160,6 +160,13 @@ fn apply_renders_declared_appearance_without_writing_state() {
     );
     assert!(!fx.exists(PREVIEW));
     assert!(!fx.exists(REPO_STATE));
+
+    // Unchanged output is not rewritten or reloaded.
+    let out = fx.ok(&["apply"]);
+    assert!(
+        out.contains("updated 0/3 targets, started 0 reloads"),
+        "{out}"
+    );
 }
 
 #[test]
