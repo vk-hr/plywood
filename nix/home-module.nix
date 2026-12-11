@@ -2,8 +2,9 @@
 #
 # The generation pins a theme: `stateFile` (a copy of the repo state file),
 # or the declared `appearance`. Activation applies it and drops any runtime
-# preview. The module writes the manifest, wires target includes once, and
-# feeds the pinned theme and fonts to Stylix.
+# preview. The module writes the manifest, wires target includes once,
+# feeds the pinned theme and fonts to Stylix, and exposes the pinned
+# semantic colors as `config.lib.plywood.semantic`.
 {
   config,
   lib,
@@ -49,6 +50,7 @@ let
         inherit renderedDir;
         schemeDirs = map toString cfg.schemeDirs;
         appearance = lib.filterAttrs (_: value: value != null) cfg.appearance;
+        semantic = resolved.manifestSemantic;
         fonts = lib.mapAttrs (_: font: font.name) declaredFonts // {
           candidates = lib.unique (map (font: font.name) fontChoices);
           sizes.applications = cfg.fonts.sizes.applications;
@@ -197,6 +199,12 @@ in
         home.packages = [ cfg.package ] ++ map (font: font.package) fontChoices;
         fonts.fontconfig.enable = lib.mkIf (fontChoices != [ ]) (lib.mkDefault true);
         xdg.configFile."plywood/manifest.json".source = manifest;
+
+        # For apps configured in Nix. They follow the pinned theme, so they
+        # change at rebuild, not with previews.
+        lib.plywood.semantic = resolved.semantic (
+          if options ? stylix then config.lib.stylix.colors.withHashtag else null
+        );
 
         home.activation.plywood = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
           if ! run --quiet ${activate}; then

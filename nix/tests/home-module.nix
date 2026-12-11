@@ -45,8 +45,12 @@ let
       stylix.enable = true;
       stylix.enableReleaseChecks = false;
       programs.plywood = {
-        # Pins "Liberation Mono" for monospace and no sansSerif.
+        # Pins gruvbox-light-hard, "Liberation Mono" for monospace, no
+        # sansSerif, and no accent.
         stateFile = ./theme-state.json;
+        appearance.accent = "purple";
+        semantic.border = "base02";
+        semantic.hues.purple = "base0F";
         fonts = {
           monospace = {
             name = "DejaVu Sans Mono";
@@ -67,6 +71,16 @@ let
     }
   ];
   autoPin = evalHome [ { programs.plywood.autoPin = true; } ];
+  # No state file: Stylix gets the declared scheme and supplies the palette.
+  declared = evalHome [
+    stylix.homeModules.stylix
+    {
+      stylix.enable = true;
+      stylix.enableReleaseChecks = false;
+      # A Base24 key on a Base16 scheme falls back to base08, as in plywood-core.
+      programs.plywood.semantic.hues.red = "base12";
+    }
+  ];
   # The pinned "Liberation Mono" is no longer a candidate.
   dropped = evalHome [
     stylix.homeModules.stylix
@@ -120,6 +134,13 @@ let
     "zed theme links out of the store" = plain.xdg.configFile."zed/themes/plywood.json".source != null;
     "stylix zed colors are off" = !styled.stylix.targets.zed.colors.enable;
     "screws is off without its module" = !plain.programs.plywood.targets.screws.enable;
+    "semantic colors follow the pinned palette" = styled.lib.plywood.semantic.background == "#f9f5d7";
+    "semantic remaps apply" = styled.lib.plywood.semantic.border == "#d5c4a1";
+    "the declared accent fills a state without one" = styled.lib.plywood.semantic.accent == "#d65d0e";
+    "semantic colors use Stylix's declared palette" = declared.lib.plywood.semantic.accent == "#83a598";
+    "Base24 remaps fall back on Stylix's palette" = declared.lib.plywood.semantic.hues.red == "#fb4934";
+    "semantic colors need a palette" =
+      !(builtins.tryEval plain.lib.plywood.semantic.background).success;
     "gtk follows sansSerif" =
       styled.programs.plywood.targets.gtk.enable && !plain.programs.plywood.targets.gtk.enable;
   };
@@ -134,6 +155,8 @@ pkgs.runCommand "plywood-home-module" { } ''
   $plywood --manifest ${manifest styled} status | grep -q 'source:   pinned by this generation'
   $plywood --manifest ${manifest styled} status | grep -q 'fonts:    monospace=Liberation Mono, sansSerif=DejaVu Sans'
   $plywood --manifest ${manifest styled} font list | grep -q 'Liberation Mono.(monospace)'
+  $plywood --manifest ${manifest styled} status | grep -q 'accent:   purple'
+  grep -q '"semantic":{"hues":{"purple":"base0F"},"roles":{"border":"base02"}}' ${manifest styled}
   $plywood --manifest ${manifest styled} target list | grep -q 'dconf write /org/gnome/desktop/interface/font-name'
   $plywood --manifest ${manifest plain} target list | grep -q 'reload: touch -h /home/test/.config/zed/themes/plywood.json'
   touch $out

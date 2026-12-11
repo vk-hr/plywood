@@ -10,6 +10,55 @@ let
     "serif"
   ];
 
+  # Semantic roles and hues with their default palette keys. Mirrors
+  # `ROLES` and `Hue` in plywood-core.
+  semanticRoles = {
+    background = "base00";
+    backgroundAlt = "base01";
+    selection = "base02";
+    border = "base03";
+    foreground = "base05";
+    foregroundAlt = "base04";
+    foregroundMuted = "base03";
+    foregroundOnAccent = "base00";
+    error = "base08";
+    urgent = "base09";
+    warning = "base0A";
+    success = "base0B";
+    info = "base0D";
+  };
+  hues = {
+    red = "base08";
+    orange = "base09";
+    yellow = "base0A";
+    green = "base0B";
+    cyan = "base0C";
+    blue = "base0D";
+    purple = "base0E";
+    brown = "base0F";
+  };
+  # Base24 keys a Base16 palette lacks fall back as in plywood-core.
+  base24Fallback = {
+    base10 = "base00";
+    base11 = "base00";
+    base12 = "base08";
+    base13 = "base0A";
+    base14 = "base0B";
+    base15 = "base0C";
+    base16 = "base0D";
+    base17 = "base0E";
+  };
+  paletteKeys = map (i: "base" + lib.fixedWidthString 2 "0" (lib.toHexString i)) (lib.range 0 23);
+
+  remapOption =
+    name: key:
+    lib.mkOption {
+      type = lib.types.nullOr (lib.types.enum paletteKeys);
+      default = null;
+      example = "base02";
+      description = "Palette key for `${name}`, in every scheme. Null keeps `${key}`.";
+    };
+
   fontType = lib.types.submodule {
     options = {
       name = lib.mkOption {
@@ -50,6 +99,18 @@ in
         example = "gruvbox-light-hard";
         description = "Light scheme: a slug in `schemeDirs`, or a path to a scheme YAML file.";
       };
+      accent = lib.mkOption {
+        type = lib.types.enum (lib.attrNames hues);
+        default = "blue";
+        description = ''
+          Hue behind the `accent` semantic color, pinned until a pinned
+          state sets another. `plywood accent set` previews others.
+        '';
+      };
+    };
+
+    semantic = lib.mapAttrs remapOption semanticRoles // {
+      hues = lib.mapAttrs remapOption hues;
     };
 
     stateFile = lib.mkOption {
@@ -145,6 +206,39 @@ in
     in
     {
       inherit pinned declaredFonts fontChoices;
+
+      # Remaps for the manifest, without unset ones.
+      manifestSemantic = {
+        roles = lib.filterAttrs (_: key: key != null) (removeAttrs cfg.semantic [ "hues" ]);
+        hues = lib.filterAttrs (_: key: key != null) cfg.semantic.hues;
+      };
+
+      # Semantic colors (`#rrggbb`) of the pinned state, as `plywood`
+      # renders them. Without a pinned state, `stylixColors` (Stylix's
+      # `colors.withHashtag`, or null) supplies the declared palette.
+      # Mirrors `Semantic::resolve`.
+      semantic =
+        stylixColors:
+        let
+          palette =
+            if pinned != null then
+              lib.mapAttrs (_: hex: "#${hex}") pinned.palette
+            else if stylixColors != null then
+              stylixColors
+            else
+              throw "programs.plywood: semantic colors need `stateFile` or the Stylix module.";
+          color = key: palette.${key} or palette.${base24Fallback.${key}};
+          pick =
+            defaults: remaps:
+            lib.mapAttrs (name: key: color (if remaps.${name} == null then key else remaps.${name})) defaults;
+          hueColors = pick hues cfg.semantic.hues;
+          accent = if pinned == null then cfg.appearance.accent else pinned.accent or cfg.appearance.accent;
+        in
+        pick semanticRoles (removeAttrs cfg.semantic [ "hues" ])
+        // {
+          accent = hueColors.${accent};
+          hues = hueColors;
+        };
 
       # The pinned theme and fonts as Stylix settings.
       stylix = {

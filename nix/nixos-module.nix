@@ -1,6 +1,7 @@
 # NixOS module: `programs.plywood`.
 #
-# Feeds the pinned theme and fonts to NixOS-level Stylix, so system targets
+# Feeds the pinned theme and fonts to NixOS-level Stylix, and exposes its
+# semantic colors as `config.lib.plywood.semantic`, so system targets
 # such as the console, the greeter, and the boot loader follow `plywood pin`
 # after a rebuild. They cannot preview; they change only at rebuild. Also
 # passes the same settings to Home Manager users as defaults, so they are
@@ -28,6 +29,9 @@ let
           stateFile = lib.mkDefault cfg.stateFile;
           schemeDirs = lib.mkDefault cfg.schemeDirs;
           fonts = lib.mapAttrs (_: lib.mkDefault) (lib.getAttrs (common.roles ++ [ "candidates" ]) cfg.fonts);
+          semantic = lib.mapAttrs (
+            name: value: if name == "hues" then lib.mapAttrs (_: lib.mkDefault) value else lib.mkDefault value
+          ) cfg.semantic;
         };
       };
     };
@@ -51,7 +55,7 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Pass `appearance`, `stateFile`, `schemeDirs`, and `fonts` to every
+        Pass `appearance`, `stateFile`, `schemeDirs`, `fonts`, and `semantic` to every
         Home Manager user's `programs.plywood` as defaults. Users still
         import the Home Manager module and set `enable` and `statePath`.
       '';
@@ -67,6 +71,11 @@ in
             message = "programs.plywood.appearance.${cfg.appearance.polarity} must name a scheme.";
           }
         ];
+
+        # For system apps configured in Nix (boot loader, greeter).
+        lib.plywood.semantic = resolved.semantic (
+          if options ? stylix then config.lib.stylix.colors.withHashtag else null
+        );
       }
 
       (lib.optionalAttrs (options ? stylix) (lib.mkIf cfg.stylix.enable { stylix = resolved.stylix; }))

@@ -39,6 +39,7 @@ let
               dark = "gruvbox-dark-hard";
               light = "gruvbox-light-hard";
             };
+            semantic.border = "base02";
             fonts = {
               monospace = {
                 name = "DejaVu Sans Mono";
@@ -77,6 +78,9 @@ let
     "home manager pins the same state" = home.programs.plywood.stateFile == ./theme-state.json;
     "home manager gets the fonts" = home.programs.plywood.fonts.monospace.name == "DejaVu Sans Mono";
     "home manager stylix agrees" = home.stylix.fonts.monospace.name == "Liberation Mono";
+    "semantic colors follow the pinned palette" = config.lib.plywood.semantic.border == "#d5c4a1";
+    "home manager gets the remaps" = home.programs.plywood.semantic.border == "base02";
+    "home manager semantic colors agree" = home.lib.plywood.semantic == config.lib.plywood.semantic;
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) expectations);
 in
