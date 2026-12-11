@@ -88,7 +88,19 @@ when they start. `fonts.emoji` and `fonts.sizes` are static. A pinned font
 sets `stylix.fonts.<role>`, so Stylix applies it everywhere else on the next
 rebuild. Declare sizes and the emoji font here too, not in `stylix.fonts`.
 
-The cursor is static too. Declare it here instead of in `stylix.cursor`.
+Icons follow the polarity. Declare them here instead of in `stylix.icons`.
+GTK apps switch icon themes live with a polarity preview; Qt apps get the
+pinned polarity's theme at rebuild:
+
+```nix
+programs.plywood.icons = {
+  package = pkgs.papirus-icon-theme;
+  dark = "Papirus-Dark";
+  light = "Papirus";
+};
+```
+
+The cursor is static. Declare it here instead of in `stylix.cursor`.
 Plywood passes it to GTK, X11, the `XCURSOR_*` variables, Stylix, and the
 rendered `niri.kdl`:
 

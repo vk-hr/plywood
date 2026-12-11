@@ -40,6 +40,11 @@ let
               light = "gruvbox-light-hard";
             };
             semantic.border = "base02";
+            icons = {
+              package = pkgs.papirus-icon-theme;
+              dark = "Papirus-Dark";
+              light = "Papirus";
+            };
             cursor = {
               name = "Bibata-Modern-Classic";
               package = pkgs.bibata-cursors;
@@ -115,6 +120,8 @@ let
     "the cursor sets the session variables" =
       config.environment.variables.XCURSOR_THEME == "Bibata-Modern-Classic"
       && config.environment.variables.XCURSOR_SIZE == "24";
+    "stylix gets the icons" = config.stylix.icons.light == "Papirus";
+    "home manager gets the icons" = home.gtk.iconTheme.name == "Papirus";
     "home manager gets the cursor" = home.home.pointerCursor.name == "Bibata-Modern-Classic";
     "home manager gets the emoji font" = home.stylix.fonts.emoji.name == "Noto Color Emoji";
   };

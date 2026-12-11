@@ -18,7 +18,7 @@
 use std::collections::BTreeMap;
 
 use crate::fonts::Fonts;
-use crate::manifest::FontSizes;
+use crate::manifest::{FontSizes, IconConfig};
 use crate::scheme::{Polarity, Rgb, Scheme};
 use crate::semantic::Semantic;
 use crate::state::ThemeState;
@@ -108,6 +108,18 @@ pub fn add_font_variables(vars: &mut BTreeMap<String, String>, fonts: &Fonts, si
     }
 }
 
+/// Adds `icon-theme`: the declared icon theme for `polarity`, when icons
+/// are declared.
+pub fn add_icon_variables(
+    vars: &mut BTreeMap<String, String>,
+    icons: Option<&IconConfig>,
+    polarity: Polarity,
+) {
+    if let Some(icons) = icons {
+        vars.insert("icon-theme".into(), icons.for_polarity(polarity).into());
+    }
+}
+
 /// Renders `template` with `vars`. Returns a readable reason on failure.
 pub fn render(template: &str, vars: &BTreeMap<String, String>) -> Result<String, String> {
     let mut out = String::with_capacity(template.len());
@@ -164,6 +176,11 @@ mod tests {
         let state = ThemeState::from_scheme(&scheme, None, fonts, Hue::Blue);
         let semantic = Semantic::resolve(&scheme, Hue::Blue, &SemanticConfig::default());
         add_semantic_variables(&mut vars, &state, &semantic);
+        let icons = IconConfig {
+            dark: "Papirus-Dark".into(),
+            light: "Papirus".into(),
+        };
+        add_icon_variables(&mut vars, Some(&icons), Polarity::Dark);
         vars
     }
 
@@ -208,6 +225,22 @@ mod tests {
     }
 
     #[test]
+    fn icon_theme_follows_the_polarity() {
+        let icons = IconConfig {
+            dark: "Papirus-Dark".into(),
+            light: "Papirus".into(),
+        };
+        let mut vars = BTreeMap::new();
+        add_icon_variables(&mut vars, None, Polarity::Dark);
+        assert!(!vars.contains_key("icon-theme"));
+        add_icon_variables(&mut vars, Some(&icons), Polarity::Light);
+        assert_eq!(vars["icon-theme"], "Papirus");
+        let gtk = BUILTINS.iter().find(|b| b.name == "gtk-icons").unwrap();
+        assert_eq!(render(gtk.template, &vars).unwrap(), "Papirus\n");
+        assert_eq!(render(gtk.reload[3], &vars).unwrap(), "'Papirus'");
+    }
+
+    #[test]
     fn gtk_css_covers_libadwaita_colors() {
         let gtk = BUILTINS.iter().find(|b| b.name == "gtk").unwrap();
         let out = render(gtk.template, &gruvbox_vars()).unwrap();
@@ -233,8 +266,8 @@ mod tests {
             let out = render(builtin.template, &vars)
                 .unwrap_or_else(|err| panic!("{}: {err}", builtin.name));
             let fonts = builtin.name.ends_with("-font");
-            // gtk-scheme and gtk-accent record a word, not a palette color.
-            let word = matches!(builtin.name, "gtk-scheme" | "gtk-accent");
+            // These record a word, not a palette color.
+            let word = matches!(builtin.name, "gtk-scheme" | "gtk-accent" | "gtk-icons");
             // Color targets use base0D (gruvbox `83a598`).
             assert_eq!(out.contains("83a598"), !fonts && !word, "{}", builtin.name);
             if builtin.output.ends_with(".json") {

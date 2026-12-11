@@ -23,7 +23,7 @@ work. Do not edit it unless asked.
 
 Status: prototype. `apply`, `polarity`, `font`, `accent`, `wallpaper`, `pin`,
 `reset`, `status`, `scheme list`, `target list`, `daemon`, and `ipc` work.
-Targets: kitty, kitty-font, btop, gtk, gtk-scheme, gtk-accent, gtk-font, qt,
+Targets: kitty, kitty-font, btop, gtk, gtk-scheme, gtk-accent, gtk-font, gtk-icons, qt,
 niri, zed, screws, and palette-json. The Home Manager module wires the
 targets and feeds Stylix. The NixOS module feeds system-level Stylix
 (console, greeter).
@@ -111,6 +111,7 @@ The socket is `$XDG_RUNTIME_DIR/plywood/daemon.sock`, or `$PLYWOOD_SOCKET`.
     "candidates": ["JetBrainsMono Nerd Font", "Inter", "Iosevka"],
     "sizes": { "applications": 12, "terminal": 12, "desktop": 10, "popups": 10 }
   },
+  "icons": { "dark": "Papirus-Dark", "light": "Papirus" },
   "targets": [
     { "name": "kitty" },
     { "name": "btop", "output": "btop.theme" },
@@ -143,6 +144,9 @@ The socket is `$XDG_RUNTIME_DIR/plywood/daemon.sock`, or `$PLYWOOD_SOCKET`.
   characters (`gtk-font` quotes them for dconf, `fontconfig` writes XML).
   `sizes` (`applications`, `terminal`, `desktop`, `popups`, as in Stylix)
   are template variables; previews keep them.
+- `icons` (optional) names the icon theme for each polarity. The
+  `icon-theme` variable holds the one for the polarity on screen. Names
+  follow the font name rules, except that `&`, `<`, and `>` are allowed.
 - `renderedDir` defaults to `$XDG_CACHE_HOME/plywood/rendered`.
 - A target `name` selects a built-in unless `template` is set. `output` is
   relative to `renderedDir` and must not contain `..`. Omit `reload` for the
@@ -240,8 +244,8 @@ The generation pins the theme. Runtime changes are previews.
   `targets.{kitty,btop}.enable` (default: the program's own `enable`),
   `targets.zed.enable` (default: `programs.zed-editor.enable`),
   `targets.screws.enable` (default: `programs.screws.enable`),
-  `targets.niri.enable` (default: false), `targets.cursor.enable` and
-  `targets.fontconfig.enable` (default: true), `targets.gtk.enable` (default:
+  `targets.niri.enable` (default: false), `targets.cursor.enable`,
+  `targets.icons.enable`, and `targets.fontconfig.enable` (default: true), `targets.gtk.enable` (default:
   `fonts.sansSerif` is set), `targets.gtk.colors.enable`,
   `targets.gtk.flatpak.enable`, and `targets.qt.enable` (default: false),
   `targets.custom.<name>`
@@ -264,6 +268,14 @@ The generation pins the theme. Runtime changes are previews.
   `XCURSOR_THEME` and `XCURSOR_SIZE` as defaults. With the niri target on,
   the cursor is appended to the niri template, so that target uses a
   Nix-built template instead of the built-in one.
+- `icons` (`{ package, dark, light }`, null by default). Plywood sets
+  `stylix.icons` from it, so users remove their own. The `icons` target
+  (`targets.icons.enable`, default true) installs the package, sets
+  `gtk.enable` and `gtk.iconTheme` (the pinned polarity's theme) as
+  defaults, and adds the
+  `gtk-icons` target, which writes dconf's `icon-theme` on every polarity
+  change. With the Qt target, `qt6ct.conf` gets the pinned polarity's
+  theme, so Qt changes only at rebuild.
 - `config.lib.plywood.fonts` holds the pinned `{ name, package }` of each
   declared role, `emoji` when set, and `sizes`, for apps configured in Nix.
 - Fontconfig (`targets.fontconfig.enable`, default true, both modules):
@@ -351,19 +363,20 @@ The generation pins the theme. Runtime changes are previews.
 `nixosModules.default`), with the options in `nix/common.nix`:
 
 - `appearance` (with `accent`), `stateFile`, `schemeDirs`, `cursor`,
-  `fonts` (roles, emoji, sizes, and candidates), and `semantic`, as in Home
-  Manager, plus `stylix.enable`, `targets.{fontconfig,cursor}.enable`, and
-  `homeManager.shareSettings` (default true).
+  `icons`, `fonts` (roles, emoji, sizes, and candidates), and `semantic`, as
+  in Home Manager, plus `stylix.enable`,
+  `targets.{fontconfig,cursor}.enable`, and `homeManager.shareSettings`
+  (default true).
 - Exposes `config.lib.plywood.semantic` and `config.lib.plywood.fonts`, as
   in Home Manager, for system apps configured in Nix (boot loader,
   greeter).
-- Sets NixOS-level `stylix.base16Scheme`, `stylix.polarity`,
-  `stylix.fonts` (roles, emoji, sizes), and `stylix.cursor` from the pinned
-  state and options, as the Home Manager module does. System targets (console, greeter, boot loader) change only at
-  rebuild; they cannot preview. Users remove their own definitions of
-  these Stylix options.
+- Sets NixOS-level `stylix.base16Scheme`, `stylix.polarity`, `stylix.fonts`
+  (roles, emoji, sizes), `stylix.cursor`, and `stylix.icons` from the pinned
+  state and options, as the Home Manager module does. System targets
+  (console, greeter, boot loader) change only at rebuild; they cannot
+  preview. Users remove their own definitions of these Stylix options.
 - With Home Manager as a NixOS module, adds a shared module that sets the
-  same six options as `mkDefault` in each user's `programs.plywood`, if
+  same seven options as `mkDefault` in each user's `programs.plywood`, if
   the user imports the Home Manager module. A user's own value replaces
   the shared one; lists such as `fonts.candidates` do not merge. Its check of `options` sits
   under `config`, or the module's shape would recurse.
@@ -377,7 +390,8 @@ The generation pins the theme. Runtime changes are previews.
   Sections fail with an error, as do unknown variables.
 - Plywood adds font variables: `font-monospace`, `font-sans-serif`,
   `font-serif` (only for set roles), and `font-size-applications`,
-  `font-size-terminal`, `font-size-desktop`, and `font-size-popups`.
+  `font-size-terminal`, `font-size-desktop`, and `font-size-popups`, and
+  `icon-theme` (only with `icons`).
 - Plywood adds semantic colors, with the same `-hex`, `-hex-r`, `-rgb-r`,
   and `-dec-r` variants as palette keys: roles in kebab case
   (`background`, `background-alt`, `selection`, `border`, `foreground`,
@@ -407,14 +421,16 @@ The generation pins the theme. Runtime changes are previews.
   which xdg-desktop-portal-gtk serves), `gtk-accent` (GNOME named accent;
   reload `dconf write` of `accent-color`), `gtk-font`
   (`gtk-font.txt` records the value; reload `dconf write
-  /org/gnome/desktop/interface/font-name`), `qt` (`qt6ct-colors.conf`, a
+  /org/gnome/desktop/interface/font-name`), `gtk-icons` (`gtk-icons.txt`
+  records the value; reload `dconf write` of `icon-theme`), `qt` (`qt6ct-colors.conf`, a
   21-color qt6ct palette; no reload: apps read it at startup), `niri`
   (`niri.kdl`, focus-ring and border colors, no reload), `zed` (`zed.json`,
   a theme named "Plywood" from tinted-zed's base16 template, MIT; no default
   reload), `screws` (`screws.json`, `theme-json`; reload `screws ctl theme
   reload`), and `palette-json` (`palette.json`).
 - Enabling the Qt target turns off Stylix's Qt target, which uses Kvantum,
-  and copies Stylix's fonts and icon theme into `qt6ct.conf`.
+  and copies Stylix's fonts into `qt6ct.conf`, and its icon theme unless
+  Plywood's `icons` is set.
 - Initial scope stays at the 6–8 live targets from the concept: Screws,
   Niri, GTK 3/4 + XDG portal, one terminal, one editor, Qt (`qt6ct`), and
   `btop`. Do not add static targets (SDDM, Plymouth, Firefox, GRUB).

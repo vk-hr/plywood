@@ -52,8 +52,29 @@ pub struct Manifest {
     /// Remaps of semantic roles and hues to palette keys.
     #[serde(default)]
     pub semantic: SemanticConfig,
+    /// Icon theme names by polarity. `icon-theme` follows the polarity on
+    /// screen.
+    #[serde(default)]
+    pub icons: Option<IconConfig>,
     #[serde(default)]
     pub targets: Vec<TargetConfig>,
+}
+
+/// Icon theme names for each polarity, as in Stylix's `icons`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IconConfig {
+    pub dark: String,
+    pub light: String,
+}
+
+impl IconConfig {
+    pub fn for_polarity(&self, polarity: Polarity) -> &str {
+        match polarity {
+            Polarity::Dark => &self.dark,
+            Polarity::Light => &self.light,
+        }
+    }
 }
 
 /// Declared fonts, pinned when the pinned state sets none, and the
@@ -243,6 +264,18 @@ impl Manifest {
                 return Err(invalid(format!(
                     "font name `{name}` must be non-empty, without surrounding spaces, single quotes, backslashes, `&`, `<`, `>`, or control characters"
                 )));
+            }
+        }
+
+        // Icon theme names end up in a quoted dconf value (`gtk-icons`).
+        if let Some(icons) = &manifest.icons {
+            for name in [&icons.dark, &icons.light] {
+                let unsafe_char = |c: char| c == '\'' || c == '\\' || c.is_control();
+                if name.is_empty() || name.trim() != name || name.contains(unsafe_char) {
+                    return Err(invalid(format!(
+                        "icon theme `{name}` must be non-empty, without surrounding spaces, single quotes, backslashes, or control characters"
+                    )));
+                }
             }
         }
 
@@ -439,6 +472,31 @@ mod tests {
         let err = load("", r#"{ "roles": { "accent": "base08" } }"#).unwrap_err();
         assert!(err.contains("unknown semantic role `accent`"), "{err}");
         assert!(load("", r#"{ "hues": { "red": "base24" } }"#).is_err());
+    }
+
+    #[test]
+    fn reads_and_checks_icon_themes() {
+        let dir = temp_dir("manifest-icons");
+        let path = dir.join("manifest.json");
+        let load = |icons: &str| {
+            std::fs::write(
+                &path,
+                format!(
+                    r#"{{ "version": 1, "statePath": "s.json",
+                          "appearance": {{ "polarity": "dark", "dark": "x" }},
+                          "icons": {icons} }}"#
+                ),
+            )
+            .unwrap();
+            Manifest::load(&path).map_err(|err| err.to_string())
+        };
+        let manifest = load(r#"{ "dark": "Papirus-Dark", "light": "Papirus" }"#).unwrap();
+        let icons = manifest.icons.unwrap();
+        assert_eq!(icons.for_polarity(Polarity::Dark), "Papirus-Dark");
+        assert_eq!(icons.for_polarity(Polarity::Light), "Papirus");
+        let err = load(r#"{ "dark": "It's", "light": "Papirus" }"#).unwrap_err();
+        assert!(err.contains("icon theme"), "{err}");
+        assert!(load(r#"{ "dark": "Papirus-Dark" }"#).is_err());
     }
 
     #[test]

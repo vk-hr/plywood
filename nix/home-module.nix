@@ -52,6 +52,9 @@ let
         };
         inherit targets;
       }
+      // lib.optionalAttrs (cfg.icons != null) {
+        icons = { inherit (cfg.icons) dark light; };
+      }
       // lib.optionalAttrs (cfg.stateFile != null) {
         # Interpolation copies the file into the store, so the generation
         # keeps the exact state it was built with.

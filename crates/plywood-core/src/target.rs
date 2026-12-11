@@ -103,6 +103,20 @@ pub const BUILTINS: &[Builtin] = &[
         ],
     },
     Builtin {
+        name: "gtk-icons",
+        output: "gtk-icons.txt",
+        // Records the value written to dconf, as `gtk-font` does.
+        template: include_str!("../../../targets/icons/gtk-icons.txt.mustache"),
+        // GTK reads `icon-theme` through dconf (and the settings portal),
+        // as Home Manager's `gtk.iconTheme` sets it, and swaps icons live.
+        reload: &[
+            "dconf",
+            "write",
+            "/org/gnome/desktop/interface/icon-theme",
+            "'{{icon-theme}}'",
+        ],
+    },
+    Builtin {
         name: "niri",
         output: "niri.kdl",
         template: include_str!("../../../targets/niri/niri.kdl.mustache"),

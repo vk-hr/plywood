@@ -52,6 +52,11 @@ let
         semantic.border = "base02";
         semantic.hues.purple = "base0F";
         targets.niri.enable = true;
+        icons = {
+          package = pkgs.papirus-icon-theme;
+          dark = "Papirus-Dark";
+          light = "Papirus";
+        };
         cursor = {
           name = "Bibata-Modern-Classic";
           package = pkgs.bibata-cursors;
@@ -115,6 +120,11 @@ let
       programs.plywood = {
         targets.gtk.colors.enable = true;
         targets.qt.enable = true;
+        icons = {
+          package = pkgs.papirus-icon-theme;
+          dark = "Papirus-Dark";
+          light = "Papirus";
+        };
         targets.custom.foot = {
           output = "foot.ini";
           template = ''
@@ -190,6 +200,12 @@ let
     "pinned fonts are exposed" =
       styled.lib.plywood.fonts.monospace.package == pkgs.liberation_ttf
       && styled.lib.plywood.fonts.sizes.terminal == 13;
+    "stylix gets the icons" = styled.stylix.icons.enable && styled.stylix.icons.dark == "Papirus-Dark";
+    "gtk uses the pinned polarity's icons" = styled.gtk.iconTheme.name == "Papirus";
+    "qt uses the declared polarity's icons" =
+      live.qt.qt6ctSettings.Appearance.icon_theme == "Papirus-Dark";
+    "no icons, no gtk-icons target" =
+      !(lib.any (t: t.name == "gtk-icons") plain.programs.plywood.internal.targets);
     "stylix gets the cursor" = styled.stylix.cursor.name == "Bibata-Modern-Classic";
     "the cursor reaches GTK and X11" =
       styled.home.pointerCursor.gtk.enable
@@ -251,6 +267,13 @@ let
           {
             stylix.enable = true;
             stylix.enableReleaseChecks = false;
+            # Stylix's own icons, without Plywood's.
+            stylix.icons = {
+              enable = true;
+              package = pkgs.papirus-icon-theme;
+              dark = "Papirus-Dark";
+              light = "Papirus";
+            };
             programs.plywood = {
               stateFile = ./theme-state.json;
               targets.qt.enable = true;
@@ -271,7 +294,8 @@ let
         ];
       in
       qtStyled.qt.qt6ctSettings.Fonts.fixed
-      == ''"Liberation Mono,${toString qtStyled.stylix.fonts.sizes.applications}"'';
+      == ''"Liberation Mono,${toString qtStyled.stylix.fonts.sizes.applications}"''
+      && qtStyled.qt.qt6ctSettings.Appearance.icon_theme == "Papirus";
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) expectations);
 in
@@ -301,6 +325,8 @@ pkgs.runCommand "plywood-home-module" { } ''
   grep -qF '<family>sans-serif</family>' $fc
   ! grep -qF '<family>serif</family>' $fc
   grep -qF '"terminal":13' styled.json
+  grep -qF '"icons":{"dark":"Papirus-Dark","light":"Papirus"}' styled.json
+  [ "$(cat $TMPDIR/home/.cache/plywood/rendered/gtk-icons.txt)" = Papirus ]
   niri=$TMPDIR/home/.cache/plywood/rendered/niri.kdl
   grep -qF 'xcursor-theme "Bibata-Modern-Classic"' $niri
   grep -qF 'xcursor-size 24' $niri

@@ -46,8 +46,10 @@ in
       (lib.optionalAttrs (options ? stylix) (
         lib.mkIf cfg.stylix.enable {
           qt.qt6ctSettings = {
-            Appearance.icon_theme =
-              if config.stylix.polarity == "dark" then config.stylix.icons.dark else config.stylix.icons.light;
+            # The icons target sets it from Plywood's `icons` instead.
+            Appearance.icon_theme = lib.mkIf (cfg.icons == null || !cfg.targets.icons.enable) (
+              if config.stylix.polarity == "dark" then config.stylix.icons.dark else config.stylix.icons.light
+            );
             Fonts = lib.filterAttrs (_: value: value != null) {
               fixed =
                 if config.stylix.fonts.monospace == null then

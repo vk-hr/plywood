@@ -174,6 +174,36 @@ in
       '';
     };
 
+    icons = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            package = lib.mkOption {
+              type = lib.types.package;
+              example = lib.literalExpression "pkgs.papirus-icon-theme";
+              description = "Package that provides both icon themes.";
+            };
+            dark = lib.mkOption {
+              type = lib.types.str;
+              example = "Papirus-Dark";
+              description = "Icon theme for the dark polarity.";
+            };
+            light = lib.mkOption {
+              type = lib.types.str;
+              example = "Papirus";
+              description = "Icon theme for the light polarity.";
+            };
+          };
+        }
+      );
+      default = null;
+      description = ''
+        Icon themes by polarity. Plywood sets `stylix.icons` from it, so
+        remove your own. Its `icons` target picks the theme for the
+        polarity on screen: GTK follows previews, Qt the pinned polarity.
+      '';
+    };
+
     schemeDirs = lib.mkOption {
       type = lib.types.listOf (lib.types.either lib.types.path lib.types.str);
       default = [ "${pkgs.base16-schemes}/share/themes" ];
@@ -347,7 +377,16 @@ in
           inherit (cfg.fonts) sizes;
         };
       }
-      // lib.optionalAttrs (cfg.cursor != null) { inherit (cfg) cursor; };
+      // lib.optionalAttrs (cfg.cursor != null) { inherit (cfg) cursor; }
+      // lib.optionalAttrs (cfg.icons != null) {
+        icons = {
+          enable = true;
+          inherit (cfg.icons) package dark light;
+        };
+      };
+
+      # The icon theme for the pinned polarity, or null.
+      iconTheme = if cfg.icons == null then null else cfg.icons.${stylix.polarity};
 
       # Static fontconfig defaults: the pinned fonts.
       defaultFonts = lib.mapAttrs (_: font: [ font.name ]) fonts;

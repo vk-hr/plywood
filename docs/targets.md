@@ -73,7 +73,7 @@ do not need runtime previews.
   - [ ] Kvantum palette support, or an explicitly accepted Fusion-based
         replacement.
   - [ ] Font families and sizes without reading them from Stylix.
-  - [ ] Polarity-dependent icon theme without reading it from Stylix.
+  - [x] Polarity-dependent icon theme without reading it from Stylix.
   - [ ] Verify Qt 5 and Qt 6 application behavior on the real desktop.
 - [ ] **X11 / Xresources**
   - [ ] Colors and font settings in `~/.Xresources`.
@@ -124,9 +124,9 @@ These are cross-target requirements rather than single application templates.
   - [x] Bibata cursor package, name, and size.
   - [x] GTK, X11, and niri propagation.
   - [x] `XCURSOR_SIZE` and related session environment.
-- [ ] **Icons**
-  - [ ] Papirus dark and light variants.
-  - [ ] Polarity-dependent GTK and Qt selection.
+- [x] **Icons**
+  - [x] Papirus dark and light variants.
+  - [x] Polarity-dependent GTK and Qt selection.
 - [ ] **Opacity**
   - [ ] Terminal opacity.
   - [ ] Popup opacity.

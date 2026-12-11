@@ -193,6 +193,7 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
     let mut vars = render::variables(&scheme);
     render::add_font_variables(&mut vars, &state.fonts, &manifest.fonts.sizes);
     render::add_semantic_variables(&mut vars, &state, &semantic);
+    render::add_icon_variables(&mut vars, manifest.icons.as_ref(), state.polarity);
     let mut failures = Vec::new();
     let mut updated = Vec::new();
     for target in &targets {
