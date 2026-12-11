@@ -66,7 +66,7 @@ do not need runtime previews.
   - [ ] GTK 2 settings.
   - [ ] Own the `adw-gtk3` base theme and theme selection.
   - [ ] Cursor and icon-theme integration without Stylix.
-  - [ ] Flatpak theme installation and sandbox overrides.
+  - [x] Flatpak theme installation and sandbox overrides.
 - [ ] **Qt**
   - [x] qt6ct palette rendering.
   - [ ] qt5ct palette rendering.

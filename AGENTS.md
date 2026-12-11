@@ -240,8 +240,9 @@ The generation pins the theme. Runtime changes are previews.
   `targets.zed.enable` (default: `programs.zed-editor.enable`),
   `targets.screws.enable` (default: `programs.screws.enable`),
   `targets.niri.enable` (default: false), `targets.gtk.enable` (default:
-  `fonts.sansSerif` is set), `targets.gtk.colors.enable` and
-  `targets.qt.enable` (default: false), `targets.custom.<name>`
+  `fonts.sansSerif` is set), `targets.gtk.colors.enable`,
+  `targets.gtk.flatpak.enable`, and `targets.qt.enable` (default: false),
+  `targets.custom.<name>`
   (`{ template, output, reload }`), `daemon.enable` (default: true), and
   `stylix.enable` (default: whether the Stylix module is imported).
   `renderedDir` is read-only, for includes and other modules.
@@ -265,6 +266,16 @@ The generation pins the theme. Runtime changes are previews.
   Home Manager's `gtk.font` (and so Stylix) sets at activation. Without a
   session bus (boot activation) the write fails silently; Stylix's GTK
   target then still sets the pinned font.
+- Flatpak (`targets.gtk.flatpak.enable`, needs `colors.enable`): sandboxed
+  apps cannot read the host's `gtk.css` or follow links into the store.
+  Activation copies the GTK base theme (`gtk.theme`, else `adw-gtk3`) to
+  `~/.themes/plywood` as real files, with `@import url("file://<renderedDir>/gtk.css")`
+  appended to each `gtk-{3,4}.0/gtk{,-dark}.css`. Global overrides set
+  `GTK_THEME=plywood` and read-only access to that folder and
+  `renderedDir`, through nix-flatpak's `services.flatpak.overrides` when
+  imported, else `~/.local/share/flatpak/overrides/global`. It turns off
+  Stylix's `flatpakSupport`, which writes the same overrides. Apps pick up
+  a preview when they start (verified with Bottles, GTK 3 and libadwaita).
 - btop: `~/.config/btop/themes/plywood.theme` links out of the store to the
   rendered file, and `color_theme = "plywood"`. btop only reads themes from
   its themes folders.

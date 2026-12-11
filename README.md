@@ -183,7 +183,8 @@ Wired by the Home Manager module when enabled: Screws, niri (you add the
 `include`), GTK colors and the portal color-scheme, the GTK UI font, kitty,
 Zed, Qt (`qt6ct`), and btop. `targets.custom.<name>` adds a live target from
 your own template. GTK CSS and the Qt palette apply when an app starts;
-polarity and the named GTK accent update live.
+polarity and the named GTK accent update live. `targets.gtk.flatpak.enable`
+themes Flatpak apps too, through a copied theme and global overrides.
 
 Static targets (SDDM, Plymouth, Firefox, GRUB) stay on Stylix.
 

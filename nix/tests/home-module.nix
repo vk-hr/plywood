@@ -116,6 +116,27 @@ let
     }
   ];
 
+  flatpak = evalHome [
+    {
+      programs.plywood.targets.gtk = {
+        colors.enable = true;
+        flatpak.enable = true;
+      };
+    }
+  ];
+  flatpakStyled = evalHome [
+    stylix.homeModules.stylix
+    {
+      stylix.enable = true;
+      stylix.enableReleaseChecks = false;
+      programs.plywood.targets.gtk = {
+        colors.enable = true;
+        flatpak.enable = true;
+      };
+    }
+  ];
+  flatpakOverrides = config: config.xdg.dataFile."flatpak/overrides/global".text;
+
   manifest = config: config.xdg.configFile."plywood/manifest.json".source;
   activation = config: config.home.activation.plywood.data;
 
@@ -167,6 +188,16 @@ let
     "qt is opt-in" = !plain.programs.plywood.targets.qt.enable;
     "daemon starts at login" = plain.systemd.user.services ? plywood;
     "gtk imports the rendered css" = lib.hasInfix "rendered/gtk.css" live.gtk.gtk3.extraCss;
+    "flatpak is opt-in" = !(live.home.activation ? plywoodFlatpakTheme);
+    "flatpak apps use the plywood theme" = lib.hasInfix "GTK_THEME=plywood" (flatpakOverrides flatpak);
+    "flatpak apps read the theme and rendered dir" =
+      lib.hasInfix "filesystems=/home/test/.themes/plywood:ro;/home/test/.cache/plywood/rendered:ro" (
+        flatpakOverrides flatpak
+      );
+    "flatpak replaces Stylix's flatpak support" =
+      !flatpakStyled.stylix.targets.gtk.flatpakSupport.enable
+      && lib.hasInfix "GTK_THEME=plywood" (flatpakOverrides flatpakStyled);
+    "flatpak builds on Stylix's GTK theme" = lib.hasInfix "adw-gtk3" flatpakStyled.gtk.theme.name;
     "qt selects the plywood palette" =
       live.qt.qt6ctSettings.Appearance.color_scheme_path
       == "/home/test/.config/qt6ct/colors/plywood.conf";
@@ -218,5 +249,10 @@ pkgs.runCommand "plywood-home-module" { } ''
   $plywood --manifest ${manifest live} target list | grep -q 'foot'
   $plywood --manifest ${manifest live} target list | grep -q 'gtk-scheme'
   $plywood --manifest ${manifest live} target list | grep -q 'qt'
+  theme=$(grep -o '/nix/store/[^ ]*-plywood-gtk-theme' ${pkgs.writeText "flatpak-activation" flatpak.home.activation.plywoodFlatpakTheme.data})
+  for css in gtk-3.0/gtk.css gtk-3.0/gtk-dark.css gtk-4.0/gtk.css gtk-4.0/gtk-dark.css; do
+    tail -n1 $theme/$css | grep -qF '@import url("file:///home/test/.cache/plywood/rendered/gtk.css");'
+  done
+  [ ! -L $theme/gtk-4.0/gtk.css ]
   touch $out
 ''
