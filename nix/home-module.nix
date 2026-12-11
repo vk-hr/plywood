@@ -73,12 +73,25 @@ let
       fontChoices;
 
   kittyFont = cfg.targets.kitty.enable && cfg.fonts.monospace != null;
+  zedTheme = "${config.xdg.configHome}/zed/themes/plywood.json";
 
   targets =
     lib.optional cfg.targets.kitty.enable { name = "kitty"; }
     ++ lib.optional kittyFont { name = "kitty-font"; }
     ++ lib.optional cfg.targets.btop.enable { name = "btop"; }
-    ++ lib.optional cfg.targets.gtk.enable { name = "gtk-font"; };
+    ++ lib.optional cfg.targets.gtk.enable { name = "gtk-font"; }
+    ++ lib.optional cfg.targets.niri.enable { name = "niri"; }
+    ++ lib.optional cfg.targets.zed.enable {
+      name = "zed";
+      # Zed watches its themes folder, not the file the link points to.
+      # Touching the link itself is an event there.
+      reload = [
+        "touch"
+        "-h"
+        zedTheme
+      ];
+    }
+    ++ lib.optional cfg.targets.screws.enable { name = "screws"; };
 
   manifest = pkgs.writeText "plywood-manifest.json" (
     builtins.toJSON (
@@ -215,6 +228,17 @@ in
         };
       };
 
+    renderedDir = lib.mkOption {
+      type = lib.types.str;
+      readOnly = true;
+      default = renderedDir;
+      defaultText = lib.literalExpression ''"''${config.xdg.cacheHome}/plywood/rendered"'';
+      description = ''
+        Where Plywood renders target files, for configs that include them
+        (niri) and for other modules (Screws).
+      '';
+    };
+
     stylix.enable = lib.mkOption {
       type = lib.types.bool;
       default = options ? stylix;
@@ -237,6 +261,30 @@ in
         default = config.programs.btop.enable;
         defaultText = lib.literalExpression "config.programs.btop.enable";
         description = "Theme btop. Reloads with `SIGUSR2` (btop >= 1.3.1).";
+      };
+      niri.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Render `''${renderedDir}/niri.kdl` with focus-ring and border
+          colors. Add `include optional=true "<file>"` at the end of your
+          niri config (niri >= 26.04); niri reloads it on change.
+        '';
+      };
+      zed.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = config.programs.zed-editor.enable;
+        defaultText = lib.literalExpression "config.programs.zed-editor.enable";
+        description = "Theme Zed with a live-reloading theme named Plywood.";
+      };
+      screws.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = config.programs.screws.enable or false;
+        defaultText = lib.literalExpression "config.programs.screws.enable";
+        description = ''
+          Render the theme on screen for Screws (`''${renderedDir}/screws.json`)
+          and run `screws ctl theme reload`.
+        '';
       };
       gtk.enable = lib.mkOption {
         type = lib.types.bool;
@@ -307,6 +355,12 @@ in
           config.lib.file.mkOutOfStoreSymlink "${renderedDir}/btop.theme";
       })
 
+      (lib.mkIf cfg.targets.zed.enable {
+        programs.zed-editor.userSettings.theme = "Plywood";
+        xdg.configFile."zed/themes/plywood.json".source =
+          config.lib.file.mkOutOfStoreSymlink "${renderedDir}/zed.json";
+      })
+
       (lib.optionalAttrs (options ? stylix) (
         lib.mkIf cfg.stylix.enable {
           stylix = {
@@ -315,6 +369,7 @@ in
               if pinned == null then declaredScheme cfg.appearance.polarity else plywoodLib.stylixScheme pinned;
             targets.kitty.colors.enable = lib.mkIf cfg.targets.kitty.enable false;
             targets.btop.colors.enable = lib.mkIf cfg.targets.btop.enable false;
+            targets.zed.colors.enable = lib.mkIf cfg.targets.zed.enable false;
             fonts = lib.mapAttrs pinnedFont declaredFonts;
           };
         }

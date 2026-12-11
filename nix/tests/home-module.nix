@@ -24,6 +24,7 @@ let
           };
           programs.kitty.enable = true;
           programs.btop.enable = true;
+          programs.zed-editor.enable = true;
           programs.plywood = {
             enable = true;
             statePath = "/home/test/config/plywood/theme-state.json";
@@ -112,6 +113,13 @@ let
     "a dropped candidate falls back to the declared font" =
       dropped.stylix.fonts.monospace.name == "DejaVu Sans Mono";
     "candidates are installed" = lib.elem pkgs.liberation_ttf styled.home.packages;
+    "renderedDir is exposed" =
+      plain.programs.plywood.renderedDir == "/home/test/.cache/plywood/rendered";
+    "niri is opt-in" = !plain.programs.plywood.targets.niri.enable;
+    "zed uses the Plywood theme" = plain.programs.zed-editor.userSettings.theme == "Plywood";
+    "zed theme links out of the store" = plain.xdg.configFile."zed/themes/plywood.json".source != null;
+    "stylix zed colors are off" = !styled.stylix.targets.zed.colors.enable;
+    "screws is off without its module" = !plain.programs.plywood.targets.screws.enable;
     "gtk follows sansSerif" =
       styled.programs.plywood.targets.gtk.enable && !plain.programs.plywood.targets.gtk.enable;
   };
@@ -127,5 +135,6 @@ pkgs.runCommand "plywood-home-module" { } ''
   $plywood --manifest ${manifest styled} status | grep -q 'fonts:    monospace=Liberation Mono, sansSerif=DejaVu Sans'
   $plywood --manifest ${manifest styled} font list | grep -q 'Liberation Mono.(monospace)'
   $plywood --manifest ${manifest styled} target list | grep -q 'dconf write /org/gnome/desktop/interface/font-name'
+  $plywood --manifest ${manifest plain} target list | grep -q 'reload: touch -h /home/test/.config/zed/themes/plywood.json'
   touch $out
 ''

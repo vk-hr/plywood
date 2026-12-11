@@ -4,6 +4,7 @@
   makeWrapper,
   procps,
   dconf,
+  coreutils,
 }:
 rustPlatform.buildRustPackage {
   pname = "plywood";
@@ -22,12 +23,13 @@ rustPlatform.buildRustPackage {
 
   nativeBuildInputs = [ makeWrapper ];
 
-  # Built-in reload actions call `pkill` and `dconf`.
+  # Reload actions call `pkill`, `dconf`, and `touch`.
   postInstall = ''
     wrapProgram "$out/bin/plywood" --prefix PATH : "${
       lib.makeBinPath [
         procps
         dconf
+        coreutils
       ]
     }"
   '';
