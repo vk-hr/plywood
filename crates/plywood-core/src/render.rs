@@ -203,6 +203,25 @@ mod tests {
     }
 
     #[test]
+    fn gtk_css_covers_libadwaita_colors() {
+        let gtk = BUILTINS.iter().find(|b| b.name == "gtk").unwrap();
+        let out = render(gtk.template, &gruvbox_vars()).unwrap();
+        // Colors a preview must reach; Stylix defines them too, so a gap
+        // leaves them at the pinned values.
+        for name in [
+            "dialog_bg_color",
+            "sidebar_bg_color",
+            "headerbar_backdrop_color",
+            "blue_3",
+            "dark_5",
+        ] {
+            assert!(out.contains(&format!("@define-color {name} ")), "{name}");
+        }
+        // rgba() takes 0-255 channels: base01 3c3836.
+        assert!(out.contains("headerbar_border_color rgba(60, 56, 54, 0.7)"));
+    }
+
+    #[test]
     fn builtin_templates_and_reloads_render() {
         let vars = gruvbox_vars();
         for builtin in BUILTINS {
