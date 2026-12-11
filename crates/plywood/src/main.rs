@@ -516,7 +516,8 @@ mod tests {
         );
 
         let mut buf = Vec::new();
-        print_apply(&mut buf, &apply_result(0)).unwrap();
+        let code = print_apply(&mut buf, &apply_result(0)).unwrap();
+        assert_eq!(code, ExitCode::SUCCESS);
         assert!(
             String::from_utf8(buf)
                 .unwrap()

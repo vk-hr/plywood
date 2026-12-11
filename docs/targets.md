@@ -82,20 +82,22 @@ do not need runtime previews.
 
 ## Graphical applications
 
-- [ ] **mpv** — colors, fonts, and configuration-file delivery.
-- [ ] **Blender** — interface theme XML, font settings, and selection of the
+- [x] **mpv** — colors, fonts, and configuration-file delivery.
+- [x] **Blender** — interface theme XML, font settings, and selection of the
       Plywood theme.
-- [ ] **Spicetify** — Spotify color scheme and application/reload behavior.
-- [ ] **Helium / Chromium browsers**
-  - [ ] Chromium-compatible browser theme generation.
-  - [ ] Theme installation and selection for Helium.
-  - [ ] Dark/light polarity behavior.
-  - [ ] Verify whether a running browser needs a restart or reload.
-- [ ] **Vencord** — Discord theme CSS and runtime reload behavior. Keep this
-      target if Vencord is used; plain Discord alone does not consume it.
-- [ ] **Prism Launcher** — widget palette, console colors, font settings, and
+- [x] **Spicetify** — Spotify color scheme and application/reload behavior.
+      `spicetify apply` restarts Spotify; that is the reload.
+- [x] **Helium / Chromium browsers**
+  - [x] Chromium-compatible browser theme generation.
+  - [x] Theme installation and selection for Helium.
+  - [x] Dark/light polarity behavior.
+  - [x] A running browser reads the theme extension at startup, so a preview
+        applies on the next start. Live confirmation is part of the live pass.
+- [x] **Vencord** — not used. Plain Discord does not consume a theme file, so
+      there is no target.
+- [x] **Prism Launcher** — widget palette, console colors, font settings, and
       theme selection.
-- [ ] **GtkSourceView** — style XML for applications that consume
+- [x] **GtkSourceView** — style XML for applications that consume
       GtkSourceView themes, including the relevant major-version directories.
 
 ## Static NixOS targets
@@ -104,10 +106,10 @@ These targets follow the pinned theme at rebuild. They cannot preview runtime
 changes directly.
 
 - [x] **Linux console** — console palette from the pinned state.
-- [ ] **Limine**
-  - [ ] Normal and bright terminal palettes.
-  - [ ] Background, foreground, bright variants, and backdrop.
-  - [ ] Branding and help colors currently customized in `~/nixos`.
+- [x] **Limine**
+  - [x] Normal and bright terminal palettes.
+  - [x] Background, foreground, bright variants, and backdrop.
+  - [x] Branding and help colors currently customized in `~/nixos`.
 
 ## Shared theming capabilities
 

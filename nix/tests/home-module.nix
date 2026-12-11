@@ -243,6 +243,24 @@ let
     "renderedDir is exposed" =
       plain.programs.plywood.renderedDir == "/home/test/.cache/plywood/rendered";
     "niri is opt-in" = !plain.programs.plywood.targets.niri.enable;
+    "mpv is opt-in" = !plain.programs.plywood.targets.mpv.enable;
+    "mpv includes the rendered config" =
+      let
+        mpv = evalHome [ { programs.plywood.targets.mpv.enable = true; } ];
+      in
+      lib.elem "/home/test/.cache/plywood/rendered/mpv.conf" mpv.programs.mpv.includes
+      && mpv.programs.mpv.package == null;
+    "gtksourceview installs the plywood style" =
+      plain.xdg.dataFile."gtksourceview-4/styles/plywood.xml".source != null;
+    "blender is opt-in" = !plain.programs.plywood.targets.blender.enable;
+    "prism is opt-in" = !plain.programs.plywood.targets.prismlauncher.enable;
+    "prism selects the plywood theme" =
+      let
+        prism = evalHome [ { programs.plywood.targets.prismlauncher.enable = true; } ];
+      in
+      prism.programs.prismlauncher.settings.ApplicationTheme == "plywood"
+      && prism.xdg.dataFile."PrismLauncher/themes/plywood/theme.json".source != null;
+    "helium is opt-in" = !plain.programs.plywood.targets.helium.enable;
     "niri layout replaces stylix.kdl" =
       lib.any (t: t.name == "niri-layout")
         (evalHome [

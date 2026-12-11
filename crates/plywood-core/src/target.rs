@@ -217,6 +217,50 @@ pub const BUILTINS: &[Builtin] = &[
         reload: &[],
     },
     Builtin {
+        name: "mpv",
+        output: "mpv.conf",
+        template: include_str!("../../../targets/mpv/mpv.conf.mustache"),
+        // mpv reads its config at startup.
+        reload: &[],
+    },
+    Builtin {
+        name: "gtksourceview",
+        output: "gtksourceview.xml",
+        template: include_str!("../../../targets/gtksourceview/style.xml.mustache"),
+        // GtkSourceView reads styles at startup.
+        reload: &[],
+    },
+    Builtin {
+        name: "spicetify",
+        output: "spicetify.ini",
+        template: include_str!("../../../targets/spicetify/color.ini.mustache"),
+        // The module copies this into Spicetify's themes folder and runs
+        // `spicetify apply`, which restarts Spotify.
+        reload: &[],
+    },
+    Builtin {
+        name: "prismlauncher",
+        output: "prismlauncher.json",
+        template: include_str!("../../../targets/prismlauncher/theme.json.mustache"),
+        // Prism Launcher reads themes at startup.
+        reload: &[],
+    },
+    Builtin {
+        name: "helium",
+        output: "helium/manifest.json",
+        template: include_str!("../../../targets/helium/manifest.json.mustache"),
+        // Chromium reads a theme extension at startup.
+        reload: &[],
+    },
+    Builtin {
+        name: "blender",
+        output: "blender.xml",
+        template: include_str!("../../../targets/blender/blender.xml.mustache"),
+        // Blender reads the theme at startup. The module's startup script
+        // selects it.
+        reload: &[],
+    },
+    Builtin {
         name: "screws",
         output: "screws.json",
         // The theme on screen in Plywood's state schema, plus the resolved

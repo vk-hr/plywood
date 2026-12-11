@@ -97,6 +97,14 @@ let
     "stylix gets the pinned polarity" = config.stylix.polarity == "light";
     "stylix gets the pinned scheme" = config.stylix.base16Scheme.slug == "gruvbox-light-hard";
     "the console follows the pinned scheme" = builtins.head config.console.colors == "f9f5d7";
+    "limine follows the pinned palette" =
+      config.boot.loader.limine.style.graphicalTerminal.background == "f9f5d7"
+      && config.boot.loader.limine.style.graphicalTerminal.foreground == "504945"
+      && config.boot.loader.limine.style.backdrop == "f9f5d7";
+    "limine branding follows the green hue" =
+      config.boot.loader.limine.style.interface.brandingColor
+      == lib.removePrefix "#" config.lib.plywood.semantic.hues.green;
+    "stylix limine is off" = !config.stylix.targets.limine.enable;
     "stylix gets the pinned font" = config.stylix.fonts.monospace.name == "Liberation Mono";
     "home manager gets the appearance" = home.programs.plywood.appearance.dark == "gruvbox-dark-hard";
     "home manager pins the same state" = home.programs.plywood.stateFile == ./theme-state.json;
