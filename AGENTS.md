@@ -21,8 +21,8 @@ nixpkgs `base16-schemes` package ships only the Base16 set
 `docs/concept.md` is the product source of truth. Read it before any design
 work. Do not edit it unless asked.
 
-Status: prototype. `apply`, `polarity`, `font`, `pin`, `reset`, `status`,
-`scheme list`, and `target list` work. Targets: kitty, kitty-font, btop,
+Status: prototype. `apply`, `polarity`, `font`, `accent`, `pin`, `reset`,
+`status`, `scheme list`, and `target list` work. Targets: kitty, kitty-font, btop,
 gtk-font, niri, zed, screws, and palette-json. `daemon` and `ipc` are stubs.
 The Home Manager module wires the targets and feeds Stylix. The NixOS
 module feeds system-level Stylix (console, greeter).
@@ -36,6 +36,7 @@ crates/plywood-core/    library: domain model and engine
   src/manifest.rs       manifest.json from the Home Manager module
   src/state.rs          theme state schema: preview, repo file, pinned copy
   src/fonts.rs          font roles (monospace, sansSerif, serif)
+  src/semantic.rs       semantic colors: roles, hues, accent, remaps
   src/engine.rs         apply pipeline (scheme -> state -> render -> reload), pin
   src/render.rs         Mustache variable subset, tinted-theming variables
   src/target.rs         built-in targets and target resolution
@@ -66,6 +67,7 @@ plywood [--manifest PATH] apply [SCHEME]      # preview; slug or .yaml path; non
 plywood polarity toggle | set <dark|light>    # preview
 plywood font list                             # declared fonts and candidates
 plywood font set <monospace|sansSerif|serif> <NAME>   # preview
+plywood accent set <red|orange|yellow|green|cyan|blue|purple|brown>   # preview
 plywood pin                                   # write the state on screen to statePath
 plywood reset                                 # drop the preview, apply the pinned state
 plywood status [--json]
@@ -90,7 +92,8 @@ daemon exists, the CLI should go through IPC when a daemon is running.
   "autoPin": false,
   "renderedDir": "/home/me/.cache/plywood/rendered",
   "schemeDirs": ["/nix/store/...-base16-schemes/share/themes"],
-  "appearance": { "polarity": "dark", "dark": "gruvbox-dark-hard", "light": "gruvbox-light-hard" },
+  "appearance": { "polarity": "dark", "dark": "gruvbox-dark-hard", "light": "gruvbox-light-hard", "accent": "blue" },
+  "semantic": { "roles": { "border": "base02" }, "hues": { "red": "base12" } },
   "fonts": {
     "monospace": "JetBrainsMono Nerd Font",
     "sansSerif": "Inter",
@@ -114,6 +117,10 @@ daemon exists, the CLI should go through IPC when a daemon is running.
 - `appearance` must name a scheme for its `polarity`. `polarity toggle`/`set`
   switch to the declared scheme for the other polarity. `polarity set` to
   the current polarity keeps a scheme chosen at runtime.
+- `appearance.accent` (default `blue`) is the declared accent hue.
+- `semantic` remaps roles and hues to palette keys (`base00`..`base17`),
+  for every scheme. Unknown roles or keys fail at load. `accent` is not a
+  role here; it is a hue.
 - `fonts` declares a font per role. Only declared roles are themed, and
   `font set` refuses other roles. `candidates` lists installed fonts a
   preview may pick; declared fonts count too. Font names must not have
@@ -142,7 +149,11 @@ The generation pins the theme. Runtime changes are previews.
   declared font for new roles and for fonts no longer declared or a
   candidate. `font set` keeps the scheme, and scheme or polarity changes
   keep the fonts.
-- **Preview:** `apply`, `polarity`, and `font set` write `previewPath`. The
+- **Accent:** a hue (`red`..`brown`). A state without one (written before
+  accents existed) gets the declared accent on load. `accent set` keeps
+  the scheme, and scheme or polarity changes keep the accent.
+- **Preview:** `apply`, `polarity`, `font set`, and `accent set` write
+  `previewPath`. The
   screen shows the preview if there is one, else the pinned state. An
   apply that lands on the pinned state removes the preview. `reset` drops
   it.
@@ -186,7 +197,9 @@ The generation pins the theme. Runtime changes are previews.
 - `polarity` is `dark` or `light`. Palette keys follow the tinted-theming
   spec (`base0A`, uppercase hex digit). Values are bare lowercase hex. Base24
   adds `base10`..`base17`.
-- Open: IPC transport, change notifications, and accent fields.
+- `accent` is a hue name. Semantic colors are derived at render time, not
+  stored.
+- Open: IPC transport and change notifications.
 - `fonts` is omitted when no role is set, and unset roles are omitted, so
   states without fonts keep the earlier format. Fonts are family names
   only; sizes stay in Nix.
@@ -237,8 +250,8 @@ The generation pins the theme. Runtime changes are previews.
   creates it, Zed needs one restart (seen on a real system).
 - niri: no wiring. The user adds `include optional=true
   "<renderedDir>/niri.kdl"` at the end of the niri config. niri watches
-  included files. Colors follow niri-flake's Stylix target (active
-  `base0D`, inactive `base03`).
+  included files. Colors follow niri-flake's Stylix target through roles
+  (active `accent`, inactive `border`).
 - Screws: `<renderedDir>/screws.json`; Screws' own module points at it
   once Screws reads Plywood's schema (see the Screws contract below).
 - Stylix: sets `base16Scheme` (from the state file via `nix/lib.nix`, or the
@@ -259,6 +272,12 @@ The generation pins the theme. Runtime changes are previews.
 - When Stylix gets the declared scheme (no `stateFile`), a scheme missing
   from `schemeDirs` fails evaluation. Finding it reads `base16-schemes` at
   eval time, as Stylix's own `base16Scheme` path does.
+- Semantic colors: `config.lib.plywood.semantic` holds `#rrggbb` for each
+  role, `accent`, and `hues.<hue>`, from the pinned state (or, without
+  `stateFile`, Stylix's palette), with `appearance.accent` and the
+  `semantic.<role>` / `semantic.hues.<hue>` remaps. It is for apps
+  configured in Nix, which change only at rebuild. Reading it with neither
+  `stateFile` nor Stylix fails evaluation.
 - NixOS-level Stylix: use the NixOS module below, or
   `plywood.lib.stylixFromState ./plywood/theme-state.json` (colors only).
 
@@ -267,16 +286,18 @@ The generation pins the theme. Runtime changes are previews.
 `programs.plywood` (`nix/nixos-module.nix`, flake output
 `nixosModules.default`), with the options in `nix/common.nix`:
 
-- `appearance`, `stateFile`, `schemeDirs`, and `fonts` (roles and
-  candidates), as in Home Manager, plus `stylix.enable` and
-  `homeManager.shareSettings` (default true).
+- `appearance` (with `accent`), `stateFile`, `schemeDirs`, `fonts` (roles
+  and candidates), and `semantic`, as in Home Manager, plus `stylix.enable`
+  and `homeManager.shareSettings` (default true).
+- Exposes `config.lib.plywood.semantic`, as in Home Manager, for system
+  apps configured in Nix (boot loader, greeter).
 - Sets NixOS-level `stylix.base16Scheme`, `stylix.polarity`, and
   `stylix.fonts.<role>` from the pinned state, as the Home Manager module
   does. System targets (console, greeter, boot loader) change only at
   rebuild; they cannot preview. Users remove their own definitions of
   these Stylix options.
 - With Home Manager as a NixOS module, adds a shared module that sets the
-  same four options as `mkDefault` in each user's `programs.plywood`, if
+  same five options as `mkDefault` in each user's `programs.plywood`, if
   the user imports the Home Manager module. A user's own value replaces
   the shared one; lists such as `fonts.candidates` do not merge. Its check of `options` sits
   under `config`, or the module's shape would recurse.
@@ -290,9 +311,23 @@ The generation pins the theme. Runtime changes are previews.
   Sections fail with an error, as do unknown variables.
 - Plywood adds font variables: `font-monospace`, `font-sans-serif`,
   `font-serif` (only for set roles), and `font-size-applications`.
+- Plywood adds semantic colors, with the same `-hex`, `-hex-r`, `-rgb-r`,
+  and `-dec-r` variants as palette keys: roles in kebab case
+  (`background`, `background-alt`, `selection`, `border`, `foreground`,
+  `foreground-alt`, `foreground-muted`, `foreground-on-accent`, `error`,
+  `urgent`, `warning`, `success`, `info`), `accent`, and hues
+  (`hue-red`..`hue-brown`). Defaults match `base00`..`base0F` as in the
+  manifest section, so new templates should use them: remaps and the
+  accent then reach every target.
+- Built-in templates use hues for every `base08`..`base0F`, and roles only
+  where the app field means that role and its default key matches the
+  original template, so output with the `blue` accent and no remaps is
+  unchanged. Zed's borders stay
+  `base02` (tinted-zed's choice), not `border`.
 - Built-in default reload arguments are templates too, with the same
   variables. A `reload` from the manifest runs as written.
-- `state-json` holds the theme on screen in the state schema.
+- `state-json` holds the theme on screen in the state schema. `theme-json`
+  adds the resolved `semantic` colors (bare hex, `hues` nested).
 - Built-in targets: `kitty` (`kitty.conf`, no reload: kitty watches its
   config), `kitty-font` (`kitty-font.conf`, `font_family`), `btop`
   (`btop.theme`, reload `pkill -USR2 -x btop`), `gtk-font`
@@ -300,7 +335,7 @@ The generation pins the theme. Runtime changes are previews.
   /org/gnome/desktop/interface/font-name`), `niri` (`niri.kdl`,
   focus-ring and border colors, no reload), `zed` (`zed.json`, a theme
   named "Plywood" from tinted-zed's base16 template, MIT; no default
-  reload), `screws` (`screws.json`, `state-json`; reload `screws ctl theme
+  reload), `screws` (`screws.json`, `theme-json`; reload `screws ctl theme
   reload`), and `palette-json` (`palette.json`).
 - Not yet: GTK colors (live reload needs research; GTK reads `gtk.css`
   only at startup) and Qt (`qt6ct`).

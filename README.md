@@ -24,8 +24,8 @@ base for static targets.
 
 ## Status
 
-Prototype. `apply`, `polarity`, `font`, `pin`, `reset`, `status`,
-`scheme list`, and `target list` work. Targets: kitty, btop, Zed, niri,
+Prototype. `apply`, `polarity`, `font`, `accent`, `pin`, `reset`,
+`status`, `scheme list`, and `target list` work. Targets: kitty, btop, Zed, niri,
 Screws, the GTK UI font, and `palette-json`. The Home Manager module wires
 them and feeds Stylix; the NixOS module feeds system-level Stylix (console,
 greeter). The daemon and IPC are not built yet. See
@@ -102,6 +102,30 @@ config (niri 26.04 or later):
 include optional=true "~/.cache/plywood/rendered/niri.kdl"
 ```
 
+### Semantic colors
+
+Templates and Nix configs can name what a color is for instead of a
+palette slot: `background`, `backgroundAlt`, `selection`, `border`,
+`foreground`, `foregroundAlt`, `foregroundMuted`, `foregroundOnAccent`,
+`error`, `urgent`, `warning`, `success`, `info`, `accent`, and the hues
+`red`..`brown` (`base08`..`base0F`). The accent is a hue you can preview
+and pin like a scheme. Remaps apply to every scheme:
+
+```nix
+programs.plywood = {
+  appearance.accent = "purple";   # until a pin sets another
+  semantic.border = "base02";     # roles take a palette key
+  semantic.hues.red = "base12";   # so do hues (Base24 keys fall back on Base16)
+};
+```
+
+Built-in targets use these where the app field fits, so the accent and
+hue remaps reach all of them (Zed keeps its own border color). Templates
+use `{{accent-hex}}`, `{{background-alt-hex}}`, `{{hue-red-hex}}`, and so
+on. Apps configured in Nix read the pinned colors
+from `config.lib.plywood.semantic` (`#rrggbb`; hues under `.hues`); they
+change at rebuild, not with previews.
+
 ### System-level Stylix (console, greeter)
 
 Import `plywood.nixosModules.default` in NixOS and declare the shared
@@ -136,6 +160,7 @@ plywood polarity toggle          # preview the declared dark <-> light scheme
 plywood polarity set <dark|light>
 plywood font list                # fonts a preview may pick
 plywood font set <monospace|sansSerif|serif> <NAME>
+plywood accent set <HUE>         # red orange yellow green cyan blue purple brown
 plywood pin                      # record the theme on screen in your config repo
 plywood reset                    # drop the preview, back to the pinned theme
 plywood status [--json]
