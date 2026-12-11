@@ -41,8 +41,10 @@ do not need runtime previews.
   - [x] Theme JSON and theme-folder reload.
   - [x] Buffer and UI font families without Stylix.
   - [x] Buffer and UI font sizes without Stylix.
-- [ ] **Neovim**
-  - [ ] Replace the wrapped configuration's static `stylixColors` input.
+- [x] **Neovim**
+  - [x] Replace the wrapped configuration's static `stylixColors` input.
+        A new Neovim reads `neovim.json`. Live confirmation is part of the
+        live pass.
   - [x] Deliver the active palette at runtime.
   - [x] Define a safe reload strategy. Verification is part of the live pass.
 - [x] **T3 Code**
