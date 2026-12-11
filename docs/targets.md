@@ -21,7 +21,7 @@ do not need runtime previews.
   - [x] Palette through an included configuration file.
   - [x] Previewable monospace font family.
   - [ ] Terminal font size without Stylix.
-  - [ ] Terminal opacity, or an explicitly owned static equivalent.
+  - [x] Terminal opacity, or an explicitly owned static equivalent.
 - [x] **btop** — palette, mutable theme link, and `SIGUSR2` reload.
 - [ ] **Nushell** — shell and user-interface colors.
 - [ ] **Starship** — prompt palette.
@@ -127,11 +127,11 @@ These are cross-target requirements rather than single application templates.
 - [x] **Icons**
   - [x] Papirus dark and light variants.
   - [x] Polarity-dependent GTK and Qt selection.
-- [ ] **Opacity**
-  - [ ] Terminal opacity.
-  - [ ] Popup opacity.
-  - [ ] Application and desktop opacity where targets consume them.
-  - [ ] Keep opacity static in application configuration when runtime
+- [x] **Opacity**
+  - [x] Terminal opacity.
+  - [x] Popup opacity.
+  - [x] Application and desktop opacity where targets consume them.
+  - [x] Keep opacity static in application configuration when runtime
         switching is not useful.
 
 ## Existing utility targets

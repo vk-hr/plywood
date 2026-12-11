@@ -50,6 +50,7 @@ let
               package = pkgs.bibata-cursors;
               size = 24;
             };
+            opacity.terminal = 0.9;
             fonts = {
               monospace = {
                 name = "DejaVu Sans Mono";
@@ -122,6 +123,8 @@ let
       && config.environment.variables.XCURSOR_SIZE == "24";
     "stylix gets the icons" = config.stylix.icons.light == "Papirus";
     "home manager gets the icons" = home.gtk.iconTheme.name == "Papirus";
+    "stylix gets the opacity" = config.stylix.opacity.terminal == 0.9;
+    "home manager gets the opacity" = home.stylix.opacity.terminal == 0.9;
     "home manager gets the cursor" = home.home.pointerCursor.name == "Bibata-Modern-Classic";
     "home manager gets the emoji font" = home.stylix.fonts.emoji.name == "Noto Color Emoji";
   };

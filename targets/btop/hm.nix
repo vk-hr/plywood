@@ -29,6 +29,10 @@ in
         # btop only reads themes from its themes folders.
         xdg.configFile."btop/themes/plywood.theme".source =
           config.lib.file.mkOutOfStoreSymlink "${cfg.renderedDir}/btop.theme";
+        # Let a translucent terminal show through, as Stylix does.
+        programs.btop.settings.theme_background = lib.mkIf (cfg.opacity.terminal != 1.0) (
+          lib.mkDefault false
+        );
       }
 
       (lib.optionalAttrs (options ? stylix) (

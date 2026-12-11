@@ -276,6 +276,14 @@ The generation pins the theme. Runtime changes are previews.
   `gtk-icons` target, which writes dconf's `icon-theme` on every polarity
   change. With the Qt target, `qt6ct.conf` gets the pinned polarity's
   theme, so Qt changes only at rebuild.
+- `opacity.{applications,desktop,popups,terminal}` (floats from 0.0 to
+  1.0, default 1.0, as in Stylix) is static. Plywood always sets
+  `stylix.opacity` from it at normal priority, so users remove their own,
+  and NixOS-level Stylix opacity (`followSystem`) yields. Below 1.0, the
+  kitty target sets `background_opacity` and the btop target
+  `theme_background = false` as defaults, so they work without Stylix and
+  agree with its values. Other consumers (bars, notifications) read it
+  through Stylix or `programs.plywood.opacity`.
 - `config.lib.plywood.fonts` holds the pinned `{ name, package }` of each
   declared role, `emoji` when set, and `sizes`, for apps configured in Nix.
 - Fontconfig (`targets.fontconfig.enable`, default true, both modules):
@@ -363,7 +371,7 @@ The generation pins the theme. Runtime changes are previews.
 `nixosModules.default`), with the options in `nix/common.nix`:
 
 - `appearance` (with `accent`), `stateFile`, `schemeDirs`, `cursor`,
-  `icons`, `fonts` (roles, emoji, sizes, and candidates), and `semantic`, as
+  `icons`, `opacity`, `fonts` (roles, emoji, sizes, and candidates), and `semantic`, as
   in Home Manager, plus `stylix.enable`,
   `targets.{fontconfig,cursor}.enable`, and `homeManager.shareSettings`
   (default true).
@@ -371,12 +379,13 @@ The generation pins the theme. Runtime changes are previews.
   in Home Manager, for system apps configured in Nix (boot loader,
   greeter).
 - Sets NixOS-level `stylix.base16Scheme`, `stylix.polarity`, `stylix.fonts`
-  (roles, emoji, sizes), `stylix.cursor`, and `stylix.icons` from the pinned
+  (roles, emoji, sizes), `stylix.cursor`, `stylix.icons`, and
+  `stylix.opacity` from the pinned
   state and options, as the Home Manager module does. System targets
   (console, greeter, boot loader) change only at rebuild; they cannot
   preview. Users remove their own definitions of these Stylix options.
 - With Home Manager as a NixOS module, adds a shared module that sets the
-  same seven options as `mkDefault` in each user's `programs.plywood`, if
+  same eight options as `mkDefault` in each user's `programs.plywood`, if
   the user imports the Home Manager module. A user's own value replaces
   the shared one; lists such as `fonts.candidates` do not merge. Its check of `options` sits
   under `config`, or the module's shape would recurse.

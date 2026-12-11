@@ -125,9 +125,10 @@ in
       default = options ? stylix;
       defaultText = lib.literalMD "whether the Stylix module is imported";
       description = ''
-        Feed the pinned theme and fonts to Stylix (`base16Scheme`,
-        `polarity`, `fonts.<role>` with `emoji`, and `fonts.sizes`), and turn
-        off Stylix colors for targets Plywood themes.
+        Feed the pinned theme, fonts, and static settings to Stylix
+        (`base16Scheme`, `polarity`, `fonts.<role>` with `emoji`,
+        `fonts.sizes`, `cursor`, `icons`, and `opacity`), and turn off
+        Stylix colors for targets Plywood themes.
       '';
     };
 

@@ -62,6 +62,10 @@ let
           package = pkgs.bibata-cursors;
           size = 24;
         };
+        opacity = {
+          terminal = 0.9;
+          popups = 0.8;
+        };
         fonts = {
           monospace = {
             name = "DejaVu Sans Mono";
@@ -118,6 +122,7 @@ let
   live = evalHome [
     {
       programs.plywood = {
+        opacity.terminal = 0.85;
         targets.gtk.colors.enable = true;
         targets.qt.enable = true;
         icons = {
@@ -215,6 +220,15 @@ let
       styled.home.sessionVariables.XCURSOR_THEME == "Bibata-Modern-Classic"
       && styled.home.sessionVariables.XCURSOR_SIZE == 24;
     "no cursor, no pointer cursor" = !plain.home.pointerCursor.enable;
+    "stylix gets the opacity" = styled.stylix.opacity.popups == 0.8;
+    "kitty gets the terminal opacity" =
+      styled.programs.kitty.settings.background_opacity == toString 0.9;
+    "kitty gets the opacity without stylix" =
+      live.programs.kitty.settings.background_opacity == toString 0.85;
+    "btop drops its background without stylix" = !live.programs.btop.settings.theme_background;
+    "opaque terminals keep their settings" =
+      !(plain.programs.kitty.settings ? background_opacity)
+      && !(plain.programs.btop.settings ? theme_background);
     "niri without a cursor stays built-in" =
       let
         niriPlain = evalHome [ { programs.plywood.targets.niri.enable = true; } ];

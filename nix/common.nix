@@ -204,6 +204,30 @@ in
       '';
     };
 
+    opacity =
+      lib.mapAttrs
+        (
+          name: what:
+          lib.mkOption {
+            type = lib.types.addCheck lib.types.float (x: x >= 0.0 && x <= 1.0) // {
+              description = "float between 0.0 and 1.0";
+            };
+            default = 1.0;
+            example = 0.9;
+            description = ''
+              Opacity of ${what}, as in Stylix. Static: it changes at
+              rebuild, not with previews. Plywood sets `stylix.opacity.${name}`
+              from it, so remove your own.
+            '';
+          }
+        )
+        {
+          applications = "application windows";
+          desktop = "bars, docks, and other desktop elements";
+          popups = "notifications, popups, and other overlays";
+          terminal = "terminal backgrounds";
+        };
+
     schemeDirs = lib.mkOption {
       type = lib.types.listOf (lib.types.either lib.types.path lib.types.str);
       default = [ "${pkgs.base16-schemes}/share/themes" ];
@@ -376,6 +400,7 @@ in
         fonts = fonts // {
           inherit (cfg.fonts) sizes;
         };
+        inherit (cfg) opacity;
       }
       // lib.optionalAttrs (cfg.cursor != null) { inherit (cfg) cursor; }
       // lib.optionalAttrs (cfg.icons != null) {

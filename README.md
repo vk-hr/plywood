@@ -112,6 +112,16 @@ programs.plywood.cursor = {
 };
 ```
 
+Opacity is static too. Declare it here instead of in `stylix.opacity`.
+Plywood passes it to Stylix, and the terminal value to kitty and btop:
+
+```nix
+programs.plywood.opacity = {
+  terminal = 0.9;
+  popups = 0.8;
+};
+```
+
 Kitty, btop, and Zed are themed when their `programs.<app>` is enabled,
 and Screws when `programs.screws` is. With Stylix imported, Plywood sets
 `stylix.base16Scheme` and `stylix.polarity` from the pinned theme and turns

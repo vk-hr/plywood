@@ -37,6 +37,11 @@ in
           "include ${cfg.renderedDir}/kitty.conf\n"
           + lib.optionalString kittyFont "include ${cfg.renderedDir}/kitty-font.conf\n"
         );
+
+        # Static. Stylix's equal definition wins when imported.
+        programs.kitty.settings.background_opacity = lib.mkIf (cfg.opacity.terminal != 1.0) (
+          lib.mkDefault (toString cfg.opacity.terminal)
+        );
       }
 
       (lib.optionalAttrs (options ? stylix) (

@@ -30,6 +30,7 @@ let
           schemeDirs = lib.mkDefault cfg.schemeDirs;
           cursor = lib.mkDefault cfg.cursor;
           icons = lib.mkDefault cfg.icons;
+          opacity = lib.mapAttrs (_: lib.mkDefault) cfg.opacity;
           fonts =
             lib.mapAttrs (_: lib.mkDefault) (
               lib.getAttrs (
@@ -62,8 +63,9 @@ in
       defaultText = lib.literalMD "whether the Stylix module is imported";
       description = ''
         Set `stylix.base16Scheme`, `stylix.polarity`, `stylix.fonts.<role>`
-        (with `emoji`), and `stylix.fonts.sizes` from the pinned state and
-        `fonts`. Remove your own definitions of these; they would conflict.
+        (with `emoji`), `stylix.fonts.sizes`, `stylix.cursor`,
+        `stylix.icons`, and `stylix.opacity` from the pinned state and
+        options. Remove your own definitions of these; they would conflict.
       '';
     };
 
@@ -71,7 +73,8 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Pass `appearance`, `stateFile`, `schemeDirs`, `cursor`, `icons`, `fonts`, and `semantic` to every
+        Pass `appearance`, `stateFile`, `schemeDirs`, `cursor`, `icons`,
+        `opacity`, `fonts`, and `semantic` to every
         Home Manager user's `programs.plywood` as defaults. Users still
         import the Home Manager module and set `enable` and `statePath`.
       '';
