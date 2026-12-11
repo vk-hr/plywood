@@ -13,64 +13,11 @@
 }:
 let
   cfg = config.programs.plywood;
-  plywoodLib = import ./lib.nix { inherit lib; };
+  common = import ./common.nix { inherit lib pkgs; };
+  resolved = common.resolve cfg;
+  inherit (resolved) declaredFonts fontChoices;
 
   renderedDir = "${config.xdg.cacheHome}/plywood/rendered";
-  pinned = if cfg.stateFile == null then null else lib.importJSON cfg.stateFile;
-
-  # Mirrors `Scheme::find`: a path, else `<slug>.yaml` or `.yml` in the
-  # first scheme dir that has it.
-  declaredScheme =
-    polarity:
-    let
-      name = cfg.appearance.${polarity};
-      candidates = lib.concatMap (dir: [
-        "${dir}/${name}.yaml"
-        "${dir}/${name}.yml"
-      ]) cfg.schemeDirs;
-      isPath = lib.hasInfix "/" name || lib.hasSuffix ".yaml" name || lib.hasSuffix ".yml" name;
-    in
-    if name == null then
-      throw "programs.plywood.appearance.${polarity} must name a scheme."
-    else if isPath then
-      name
-    else
-      lib.findFirst builtins.pathExists (throw "programs.plywood: scheme `${name}` is not in schemeDirs")
-        candidates;
-
-  fontType = lib.types.submodule {
-    options = {
-      name = lib.mkOption {
-        type = lib.types.str;
-        example = "Inter";
-        description = "Font family name, as fontconfig reports it.";
-      };
-      package = lib.mkOption {
-        type = lib.types.package;
-        example = lib.literalExpression "pkgs.inter";
-        description = "Package that provides the font.";
-      };
-    };
-  };
-  roles = [
-    "monospace"
-    "sansSerif"
-    "serif"
-  ];
-  declaredFonts = lib.filterAttrs (_: font: font != null) (lib.getAttrs roles cfg.fonts);
-  fontChoices = lib.attrValues declaredFonts ++ cfg.fonts.candidates;
-  pinnedFonts = if pinned == null then { } else pinned.fonts or { };
-  # The pinned font for a declared role, with its package. A font no longer
-  # offered falls back to the declared one. Mirrors `Fonts::within` in
-  # plywood-core.
-  pinnedFont =
-    role: declared:
-    let
-      name = pinnedFonts.${role} or declared.name;
-    in
-    lib.findFirst (font: font.name == name)
-      (lib.warn "programs.plywood: the pinned ${role} font `${name}` is no longer declared or a candidate; using `${declared.name}`" declared)
-      fontChoices;
 
   kittyFont = cfg.targets.kitty.enable && cfg.fonts.monospace != null;
   zedTheme = "${config.xdg.configHome}/zed/themes/plywood.json";
@@ -125,35 +72,12 @@ let
   ];
 in
 {
-  options.programs.plywood = {
+  options.programs.plywood = lib.recursiveUpdate common.options {
     enable = lib.mkEnableOption "Plywood live theming";
 
     package = lib.mkOption {
       type = lib.types.package;
       description = "The plywood package.";
-    };
-
-    appearance = {
-      polarity = lib.mkOption {
-        type = lib.types.enum [
-          "dark"
-          "light"
-        ];
-        default = "dark";
-        description = "Polarity pinned when `stateFile` is unset.";
-      };
-      dark = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        example = "gruvbox-dark-hard";
-        description = "Dark scheme: a slug in `schemeDirs`, or a path to a scheme YAML file.";
-      };
-      light = lib.mkOption {
-        type = lib.types.nullOr lib.types.str;
-        default = null;
-        example = "gruvbox-light-hard";
-        description = "Light scheme: a slug in `schemeDirs`, or a path to a scheme YAML file.";
-      };
     };
 
     statePath = lib.mkOption {
@@ -162,17 +86,6 @@ in
       description = ''
         Absolute path of the repo state file in a writable checkout of your
         config. `plywood pin` writes it. Its folder must exist.
-      '';
-    };
-
-    stateFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.path;
-      default = null;
-      example = lib.literalExpression "./plywood/theme-state.json";
-      description = ''
-        The same file as `statePath`, as a path in your flake. The generation
-        pins it. Set it after the first `plywood pin`, and `git add` the file.
-        When null, the generation pins `appearance`.
       '';
     };
 
@@ -185,48 +98,12 @@ in
       '';
     };
 
-    schemeDirs = lib.mkOption {
-      type = lib.types.listOf (lib.types.either lib.types.path lib.types.str);
-      default = [ "${pkgs.base16-schemes}/share/themes" ];
-      defaultText = lib.literalExpression ''[ "''${pkgs.base16-schemes}/share/themes" ]'';
-      description = "Directories searched for `<slug>.yaml` schemes, in order.";
+    fonts.sizes.applications = lib.mkOption {
+      type = lib.types.number;
+      default = if options ? stylix then config.stylix.fonts.sizes.applications else 11;
+      defaultText = lib.literalMD "Stylix's `fonts.sizes.applications`, else 11";
+      description = "GTK UI font size in points. Previews keep it.";
     };
-
-    fonts =
-      lib.genAttrs roles (
-        role:
-        lib.mkOption {
-          type = lib.types.nullOr fontType;
-          default = null;
-          description = ''
-            Declared ${role} font, pinned until a pinned state sets another.
-            Plywood themes only declared roles, and sets
-            `stylix.fonts.${role}` to the pinned font.
-          '';
-        }
-      )
-      // {
-        candidates = lib.mkOption {
-          type = lib.types.listOf fontType;
-          default = [ ];
-          example = lib.literalExpression ''
-            [
-              { name = "Iosevka"; package = pkgs.iosevka; }
-              { name = "Inter"; package = pkgs.inter; }
-            ]
-          '';
-          description = ''
-            More fonts to install, so previews can pick them with
-            `plywood font set`. Declared fonts are candidates too.
-          '';
-        };
-        sizes.applications = lib.mkOption {
-          type = lib.types.number;
-          default = if options ? stylix then config.stylix.fonts.sizes.applications else 11;
-          defaultText = lib.literalMD "Stylix's `fonts.sizes.applications`, else 11";
-          description = "GTK UI font size in points. Previews keep it.";
-        };
-      };
 
     renderedDir = lib.mkOption {
       type = lib.types.str;
@@ -363,14 +240,10 @@ in
 
       (lib.optionalAttrs (options ? stylix) (
         lib.mkIf cfg.stylix.enable {
-          stylix = {
-            polarity = if pinned == null then cfg.appearance.polarity else pinned.polarity;
-            base16Scheme =
-              if pinned == null then declaredScheme cfg.appearance.polarity else plywoodLib.stylixScheme pinned;
+          stylix = resolved.stylix // {
             targets.kitty.colors.enable = lib.mkIf cfg.targets.kitty.enable false;
             targets.btop.colors.enable = lib.mkIf cfg.targets.btop.enable false;
             targets.zed.colors.enable = lib.mkIf cfg.targets.zed.enable false;
-            fonts = lib.mapAttrs pinnedFont declaredFonts;
           };
         }
       ))

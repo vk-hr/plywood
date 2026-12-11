@@ -1,0 +1,157 @@
+# Options and logic shared by the Home Manager and NixOS modules: what the
+# generation pins, and the Stylix settings that follow from it.
+{ lib, pkgs }:
+let
+  plywoodLib = import ./lib.nix { inherit lib; };
+
+  roles = [
+    "monospace"
+    "sansSerif"
+    "serif"
+  ];
+
+  fontType = lib.types.submodule {
+    options = {
+      name = lib.mkOption {
+        type = lib.types.str;
+        example = "Inter";
+        description = "Font family name, as fontconfig reports it.";
+      };
+      package = lib.mkOption {
+        type = lib.types.package;
+        example = lib.literalExpression "pkgs.inter";
+        description = "Package that provides the font.";
+      };
+    };
+  };
+in
+{
+  inherit roles;
+
+  options = {
+    appearance = {
+      polarity = lib.mkOption {
+        type = lib.types.enum [
+          "dark"
+          "light"
+        ];
+        default = "dark";
+        description = "Polarity pinned when `stateFile` is unset.";
+      };
+      dark = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "gruvbox-dark-hard";
+        description = "Dark scheme: a slug in `schemeDirs`, or a path to a scheme YAML file.";
+      };
+      light = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "gruvbox-light-hard";
+        description = "Light scheme: a slug in `schemeDirs`, or a path to a scheme YAML file.";
+      };
+    };
+
+    stateFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.path;
+      default = null;
+      example = lib.literalExpression "./plywood/theme-state.json";
+      description = ''
+        The repo state file that `plywood pin` writes, as a path in your
+        flake. The generation pins it. Set it after the first `plywood pin`,
+        and `git add` the file. When null, the generation pins `appearance`.
+      '';
+    };
+
+    schemeDirs = lib.mkOption {
+      type = lib.types.listOf (lib.types.either lib.types.path lib.types.str);
+      default = [ "${pkgs.base16-schemes}/share/themes" ];
+      defaultText = lib.literalExpression ''[ "''${pkgs.base16-schemes}/share/themes" ]'';
+      description = "Directories searched for `<slug>.yaml` schemes, in order.";
+    };
+
+    fonts =
+      lib.genAttrs roles (
+        role:
+        lib.mkOption {
+          type = lib.types.nullOr fontType;
+          default = null;
+          description = ''
+            Declared ${role} font, pinned until a pinned state sets another.
+            Plywood themes only declared roles, and sets
+            `stylix.fonts.${role}` to the pinned font.
+          '';
+        }
+      )
+      // {
+        candidates = lib.mkOption {
+          type = lib.types.listOf fontType;
+          default = [ ];
+          example = lib.literalExpression ''
+            [
+              { name = "Iosevka"; package = pkgs.iosevka; }
+              { name = "Inter"; package = pkgs.inter; }
+            ]
+          '';
+          description = ''
+            More fonts a preview may pick with `plywood font set`. Home
+            Manager installs them. Declared fonts are candidates too.
+          '';
+        };
+      };
+  };
+
+  # Values derived from a `programs.plywood` config.
+  resolve =
+    cfg:
+    let
+      pinned = if cfg.stateFile == null then null else lib.importJSON cfg.stateFile;
+
+      # Mirrors `Scheme::find`: a path, else `<slug>.yaml` or `.yml` in the
+      # first scheme dir that has it.
+      declaredScheme =
+        polarity:
+        let
+          name = cfg.appearance.${polarity};
+          candidates = lib.concatMap (dir: [
+            "${dir}/${name}.yaml"
+            "${dir}/${name}.yml"
+          ]) cfg.schemeDirs;
+          isPath = lib.hasInfix "/" name || lib.hasSuffix ".yaml" name || lib.hasSuffix ".yml" name;
+        in
+        if name == null then
+          throw "programs.plywood.appearance.${polarity} must name a scheme."
+        else if isPath then
+          name
+        else
+          lib.findFirst builtins.pathExists (throw "programs.plywood: scheme `${name}` is not in schemeDirs")
+            candidates;
+
+      declaredFonts = lib.filterAttrs (_: font: font != null) (lib.getAttrs roles cfg.fonts);
+      fontChoices = lib.attrValues declaredFonts ++ cfg.fonts.candidates;
+      pinnedFonts = if pinned == null then { } else pinned.fonts or { };
+
+      # The pinned font for a declared role, with its package. A font no
+      # longer offered falls back to the declared one. Mirrors
+      # `Fonts::within` in plywood-core.
+      pinnedFont =
+        role: declared:
+        let
+          name = pinnedFonts.${role} or declared.name;
+        in
+        lib.findFirst (font: font.name == name)
+          (lib.warn "programs.plywood: the pinned ${role} font `${name}` is no longer declared or a candidate; using `${declared.name}`" declared)
+          fontChoices;
+    in
+    {
+      inherit pinned declaredFonts fontChoices;
+
+      # The pinned theme and fonts as Stylix settings.
+      stylix = {
+        polarity = if pinned == null then cfg.appearance.polarity else pinned.polarity;
+        base16Scheme =
+          if pinned == null then declaredScheme cfg.appearance.polarity else plywoodLib.stylixScheme pinned;
+        fonts = lib.mapAttrs pinnedFont declaredFonts;
+      };
+    };
+}
