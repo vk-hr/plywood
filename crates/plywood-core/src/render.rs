@@ -85,6 +85,32 @@ pub fn add_semantic_variables(
     if let Some(accent) = state.accent {
         vars.insert("gnome-accent".into(), accent.gnome_accent().into());
     }
+    // Blends the T3 Code theme uses: `percent` parts of the first key over
+    // the second. Names are `blend-<fg>-<bg>-<percent>`.
+    for (fg, bg, percent) in [
+        ("base08", "base00", 20),
+        ("base09", "base00", 20),
+        ("base0D", "base00", 20),
+        ("base0A", "base00", 40),
+    ] {
+        let Some(fg_color) = vars
+            .get(&format!("{fg}-hex"))
+            .and_then(|hex| Rgb::from_hex(hex))
+        else {
+            continue;
+        };
+        let Some(bg_color) = vars
+            .get(&format!("{bg}-hex"))
+            .and_then(|hex| Rgb::from_hex(hex))
+        else {
+            continue;
+        };
+        add_color(
+            vars,
+            &format!("blend-{fg}-{bg}-{percent}"),
+            fg_color.mix(bg_color, percent),
+        );
+    }
     #[derive(serde::Serialize)]
     struct Theme<'a> {
         #[serde(flatten)]

@@ -187,6 +187,36 @@ pub const BUILTINS: &[Builtin] = &[
         ],
     },
     Builtin {
+        name: "t3code",
+        output: "t3.json",
+        template: include_str!("../../../targets/t3code/t3.json.mustache"),
+        // The Home Manager module copies this into T3 Code's themes folder
+        // and runs `t3 theme set`. A symlink is ignored.
+        reload: &[],
+    },
+    Builtin {
+        name: "neovim",
+        output: "neovim.json",
+        template: include_str!("../../../targets/neovim/neovim.json.mustache"),
+        // Neovim has no theme-reload signal. Signaling it would terminate
+        // the process. The config reads this file.
+        reload: &[],
+    },
+    Builtin {
+        name: "xresources",
+        output: "xresources",
+        template: include_str!("../../../targets/xresources/xresources.mustache"),
+        // The module merges the rendered file; the path is not known here.
+        reload: &[],
+    },
+    Builtin {
+        name: "gtk2",
+        output: "gtk2.rc",
+        template: include_str!("../../../targets/gtk/gtk2.rc.mustache"),
+        // GTK 2 reads gtkrc at startup.
+        reload: &[],
+    },
+    Builtin {
         name: "screws",
         output: "screws.json",
         // The theme on screen in Plywood's state schema, plus the resolved

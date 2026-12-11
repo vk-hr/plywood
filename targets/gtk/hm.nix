@@ -150,6 +150,23 @@ in
         gtk.enable = lib.mkDefault true;
         gtk.gtk3.extraCss = gtkImport;
         gtk.gtk4.extraCss = gtkImport;
+        # Stylix sets this when its GTK target is on. Without Stylix,
+        # Plywood owns the base theme.
+        gtk.theme = lib.mkDefault {
+          package = pkgs.adw-gtk3;
+          name = "adw-gtk3";
+        };
+      })
+      (lib.mkIf (target.colors.enable && cfg.fonts.sansSerif != null) {
+        programs.plywood.internal.targets = [
+          {
+            name = "gtk2";
+            output = "gtk2.rc";
+          }
+        ];
+        gtk.gtk2.extraConfig = ''
+          include "${cfg.renderedDir}/gtk2.rc"
+        '';
       })
 
       (lib.mkIf target.flatpak.enable {

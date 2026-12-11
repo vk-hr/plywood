@@ -8,15 +8,27 @@ let
   cfg = config.programs.plywood;
   target = cfg.targets.qt;
   qtScheme = "${config.xdg.configHome}/qt6ct/colors/plywood.conf";
+  qt5Scheme = "${config.xdg.configHome}/qt5ct/colors/plywood.conf";
+  fonts = config.lib.plywood.fonts;
+  fontLine = font: ''"${font.name},${toString fonts.sizes.applications}"'';
+  qtFonts = lib.filterAttrs (_: value: value != null) {
+    fixed = if fonts ? monospace then fontLine fonts.monospace else null;
+    general = if fonts ? sansSerif then fontLine fonts.sansSerif else null;
+  };
+  qtAppearance = {
+    custom_palette = true;
+    color_scheme_path = qtScheme;
+  };
 in
 {
   options.programs.plywood.targets.qt.enable = lib.mkOption {
     type = lib.types.bool;
     default = false;
     description = ''
-      Render a qt6ct palette and select it. Qt apps pick it up when they
-      start. Turns off Stylix's Qt target, which themes Qt through Kvantum
-      instead.
+      Render a qt6ct palette and select it for Qt 5 and Qt 6. Apps pick it
+      up when they start. Style is Fusion: that is the accepted replacement
+      for Kvantum, which ignores this palette. Fonts come from
+      `lib.plywood.fonts`, not from Stylix.
     '';
   };
 
@@ -33,11 +45,19 @@ in
         qt.platformTheme.name = lib.mkDefault "qtct";
         # Fusion uses the qt6ct palette. Kvantum, Stylix's choice, does not.
         qt.style.name = lib.mkDefault "Fusion";
-        qt.qt6ctSettings.Appearance = {
-          custom_palette = true;
-          color_scheme_path = qtScheme;
+        qt.qt6ctSettings = {
+          Appearance = qtAppearance;
+          Fonts = qtFonts;
+        };
+        qt.qt5ctSettings = {
+          Appearance = qtAppearance // {
+            color_scheme_path = qt5Scheme;
+          };
+          Fonts = qtFonts;
         };
         xdg.configFile."qt6ct/colors/plywood.conf".source =
+          config.lib.file.mkOutOfStoreSymlink "${cfg.renderedDir}/qt6ct-colors.conf";
+        xdg.configFile."qt5ct/colors/plywood.conf".source =
           config.lib.file.mkOutOfStoreSymlink "${cfg.renderedDir}/qt6ct-colors.conf";
       }
 
@@ -50,18 +70,7 @@ in
             Appearance.icon_theme = lib.mkIf (cfg.icons == null || !cfg.targets.icons.enable) (
               if config.stylix.polarity == "dark" then config.stylix.icons.dark else config.stylix.icons.light
             );
-            Fonts = lib.filterAttrs (_: value: value != null) {
-              fixed =
-                if config.stylix.fonts.monospace == null then
-                  null
-                else
-                  ''"${config.stylix.fonts.monospace.name},${toString config.stylix.fonts.sizes.applications}"'';
-              general =
-                if config.stylix.fonts.sansSerif == null then
-                  null
-                else
-                  ''"${config.stylix.fonts.sansSerif.name},${toString config.stylix.fonts.sizes.applications}"'';
-            };
+            # Fonts are set above from `lib.plywood.fonts`. Stylix is not read.
           };
           stylix.targets.qt.enable = false;
         }

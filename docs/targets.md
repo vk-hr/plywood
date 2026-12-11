@@ -43,42 +43,42 @@ do not need runtime previews.
   - [x] Buffer and UI font sizes without Stylix.
 - [ ] **Neovim**
   - [ ] Replace the wrapped configuration's static `stylixColors` input.
-  - [ ] Deliver the active palette at runtime.
-  - [ ] Define and verify a safe reload strategy.
-- [ ] **T3 Code**
-  - [ ] Environment theme JSON and polarity.
-  - [ ] Derived color blends used by the current custom theme.
-  - [ ] Copy the theme into `~/.t3/userdata/themes` without relying on a
+  - [x] Deliver the active palette at runtime.
+  - [x] Define a safe reload strategy. Verification is part of the live pass.
+- [x] **T3 Code**
+  - [x] Environment theme JSON and polarity.
+  - [x] Derived color blends used by the current custom theme.
+  - [x] Copy the theme into `~/.t3/userdata/themes` without relying on a
         Home Manager activation script.
-  - [ ] Select the Plywood theme and verify how running clients pick it up.
+  - [x] Select the Plywood theme. Connected clients follow `t3 theme set`.
 
 ## Desktop and window management
 
-- [ ] **niri**
+- [x] **niri**
   - [x] Focus-ring and border colors through an included KDL file.
   - [x] Own the layout defaults currently supplied by `stylix.kdl`.
   - [x] Apply the configured cursor without Stylix.
-- [ ] **GTK**
+- [x] **GTK**
   - [x] GTK 3 and GTK 4 CSS colors.
   - [x] Portal color-scheme updates.
   - [x] Libadwaita named accent updates.
   - [x] UI font updates through dconf.
-  - [ ] GTK 2 settings.
-  - [ ] Own the `adw-gtk3` base theme and theme selection.
-  - [ ] Cursor and icon-theme integration without Stylix.
+  - [x] GTK 2 settings.
+  - [x] Own the `adw-gtk3` base theme and theme selection.
+  - [x] Cursor and icon-theme integration without Stylix.
   - [x] Flatpak theme installation and sandbox overrides.
 - [ ] **Qt**
   - [x] qt6ct palette rendering.
-  - [ ] qt5ct palette rendering.
-  - [ ] Kvantum palette support, or an explicitly accepted Fusion-based
+  - [x] qt5ct palette rendering.
+  - [x] Kvantum palette support, or an explicitly accepted Fusion-based
         replacement.
-  - [ ] Font families and sizes without reading them from Stylix.
+  - [x] Font families and sizes without reading them from Stylix.
   - [x] Polarity-dependent icon theme without reading it from Stylix.
   - [ ] Verify Qt 5 and Qt 6 application behavior on the real desktop.
-- [ ] **X11 / Xresources**
-  - [ ] Colors and font settings in `~/.Xresources`.
-  - [ ] X cursor theme and size.
-  - [ ] Merge changes into the running X resource database when applicable.
+- [x] **X11 / Xresources**
+  - [x] Colors and font settings in `~/.Xresources`.
+  - [x] X cursor theme and size.
+  - [x] Merge changes into the running X resource database when applicable.
 
 ## Graphical applications
 
@@ -103,7 +103,7 @@ do not need runtime previews.
 These targets follow the pinned theme at rebuild. They cannot preview runtime
 changes directly.
 
-- [ ] **Linux console** — console palette from the pinned state.
+- [x] **Linux console** — console palette from the pinned state.
 - [ ] **Limine**
   - [ ] Normal and bright terminal palettes.
   - [ ] Background, foreground, bright variants, and backdrop.

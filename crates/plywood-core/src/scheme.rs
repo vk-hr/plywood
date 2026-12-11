@@ -84,6 +84,19 @@ impl Rgb {
         Some(Self([channel(0)?, channel(2)?, channel(4)?]))
     }
 
+    /// Opaque blend: `percent` parts of `self` over `100 - percent` of `bg`.
+    pub fn mix(self, bg: Self, percent: u8) -> Self {
+        let percent = u16::from(percent.min(100));
+        let channel = |fg: u8, bg: u8| {
+            ((u16::from(fg) * percent + u16::from(bg) * (100 - percent)) / 100) as u8
+        };
+        Self([
+            channel(self.0[0], bg.0[0]),
+            channel(self.0[1], bg.0[1]),
+            channel(self.0[2], bg.0[2]),
+        ])
+    }
+
     /// Lowercase `rrggbb` without `#`.
     pub fn hex(self) -> String {
         let [r, g, b] = self.0;
