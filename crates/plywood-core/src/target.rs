@@ -22,9 +22,10 @@ pub const BUILTINS: &[Builtin] = &[
         name: "kitty",
         output: "kitty.conf",
         template: include_str!("../templates/kitty.conf.mustache"),
-        // Kitty reloads its config on SIGUSR1. Exact name match, as in
-        // Omarchy and Ryoku: an unhandled SIGUSR1 kills a process.
-        reload: &["pkill", "-USR1", "-x", "kitty"],
+        // kitty >= 0.47.1 reloads its config and included files when they
+        // change (`auto_reload_config`). A signal would also miss on NixOS,
+        // where the process is named `.kitty-wrapped`.
+        reload: &[],
     },
     Builtin {
         name: "btop",

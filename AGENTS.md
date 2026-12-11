@@ -207,8 +207,8 @@ The generation pins the theme. Runtime changes are previews.
   `scheme-slug`, `scheme-system`, `scheme-variant`,
   `scheme-is-light-variant`. Only `{{var}}`, `{{{var}}}`, and comments work.
   Sections fail with an error, as do unknown variables.
-- Built-in test targets: `kitty` (`kitty.conf`, reload
-  `pkill -USR1 -x kitty`), `btop` (`btop.theme`, reload
+- Built-in test targets: `kitty` (`kitty.conf`, no reload: kitty watches
+  its config), `btop` (`btop.theme`, reload
   `pkill -USR2 -x btop`), and `palette-json` (`palette.json`).
 - Initial scope stays at the 6–8 live targets from the concept: Screws,
   Niri, GTK 3/4 + XDG portal, one terminal, one editor, Qt (`qt6ct`), and
@@ -231,12 +231,14 @@ do for that app first. Keep it simple. In order of preference:
 4. A restart, only for stateless daemons. Never restart terminals or
    editors.
 
-Known fits (verify the version and process name when adding the target):
+Known fits (verify the version and process name when adding the target).
+On NixOS, wrapped programs run as `.<name>-wrapped`, so `pkill -x <name>`
+misses them; check with `ps -o comm=` on a real system:
 
 | App | Reload | Precedent |
 |---|---|---|
 | Screws | `screws ctl theme reload` | Screws' own ctl |
-| kitty | `pkill -USR1 -x kitty` | Omarchy, Ryoku |
+| kitty | none (`auto_reload_config`, kitty >= 0.47.1) | kitty docs |
 | Ghostty | `pkill -USR2 -x ghostty` | Omarchy, Noctalia |
 | Alacritty | none (`live_config_reload`) | Omarchy (`touch` config) |
 | Helix | `pkill -USR1 -x hx` (Helix >= 22.12) | Helix docs |

@@ -152,7 +152,7 @@ in
         type = lib.types.bool;
         default = config.programs.kitty.enable;
         defaultText = lib.literalExpression "config.programs.kitty.enable";
-        description = "Theme kitty. Reloads with `SIGUSR1`.";
+        description = "Theme kitty. kitty >= 0.47.1 reloads the include on its own.";
       };
       btop.enable = lib.mkOption {
         type = lib.types.bool;
