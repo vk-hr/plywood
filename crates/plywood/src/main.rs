@@ -128,6 +128,8 @@ enum FontAction {
 #[derive(Clone, Copy, Debug, ValueEnum)]
 enum RoleArg {
     Monospace,
+    /// Spelled as in `status` and the Nix options.
+    #[value(name = "sansSerif", alias = "sans-serif")]
     SansSerif,
     Serif,
 }
@@ -227,11 +229,15 @@ fn apply(manifest: &Manifest, request: &Request) -> Result<ExitCode> {
     let outcome = engine::apply(manifest, request)?;
     let total = manifest.targets.len();
     let reloads = outcome.reloads_started;
+    let what = match request {
+        Request::Font(role, name) => format!("{role} font {name} ({})", outcome.source),
+        _ => format!(
+            "{} ({}, {})",
+            outcome.state.scheme, outcome.state.polarity, outcome.source
+        ),
+    };
     outln!(
-        "applied {} ({}, {}): updated {}/{total} targets, started {reloads} {}",
-        outcome.state.scheme,
-        outcome.state.polarity,
-        outcome.source,
+        "applied {what}: updated {}/{total} targets, started {reloads} {}",
         outcome.updated.len(),
         if reloads == 1 { "reload" } else { "reloads" },
     );
@@ -366,6 +372,7 @@ mod tests {
             &["polarity", "toggle"],
             &["polarity", "set", "light"],
             &["font", "list"],
+            &["font", "set", "sansSerif", "Inter"],
             &["font", "set", "sans-serif", "Inter"],
             &["pin"],
             &["reset"],

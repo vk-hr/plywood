@@ -62,7 +62,7 @@ One binary exposes every layer:
 plywood [--manifest PATH] apply [SCHEME]      # preview; slug or .yaml path; none = re-apply
 plywood polarity toggle | set <dark|light>    # preview
 plywood font list                             # declared fonts and candidates
-plywood font set <monospace|sans-serif|serif> <NAME>   # preview
+plywood font set <monospace|sansSerif|serif> <NAME>   # preview
 plywood pin                                   # write the state on screen to statePath
 plywood reset                                 # drop the preview, apply the pinned state
 plywood status [--json]
@@ -115,7 +115,8 @@ daemon exists, the CLI should go through IPC when a daemon is running.
   `font set` refuses other roles. `candidates` lists installed fonts a
   preview may pick; declared fonts count too. Font names must not have
   surrounding spaces, single quotes, backslashes, or control characters
-  (`gtk-font` quotes them for dconf). `sizes.applications` is GTK's UI font size; previews keep it.
+  (`gtk-font` quotes them for dconf). `sizes.applications` is GTK's UI
+  font size; previews keep it.
 - `renderedDir` defaults to `$XDG_CACHE_HOME/plywood/rendered`.
 - A target `name` selects a built-in unless `template` is set. `output` is
   relative to `renderedDir` and must not contain `..`. Omit `reload` for the
@@ -136,11 +137,12 @@ The generation pins the theme. Runtime changes are previews.
 - **Fonts:** a state's fonts cover exactly the declared roles. Loading a
   pinned or preview state drops roles no longer declared, and uses the
   declared font for new roles and for fonts no longer declared or a
-  candidate. `font set` keeps the scheme, and scheme or
-  polarity changes keep the fonts.
-- **Preview:** `apply`, `polarity`, and `font set` write `previewPath`. The screen shows
-  the preview if there is one, else the pinned state. An apply that lands
-  on the pinned state removes the preview. `reset` drops it.
+  candidate. `font set` keeps the scheme, and scheme or polarity changes
+  keep the fonts.
+- **Preview:** `apply`, `polarity`, and `font set` write `previewPath`. The
+  screen shows the preview if there is one, else the pinned state. An
+  apply that lands on the pinned state removes the preview. `reset` drops
+  it.
 - **Activation:** the Home Manager module runs `plywood reset` at switch
   and boot, so the generation decides the theme after both. With
   `autoPin`, it runs bare `plywood apply` instead: an unbuilt preview then

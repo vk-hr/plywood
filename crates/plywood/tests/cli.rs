@@ -321,7 +321,7 @@ fn font_preview_pin_and_reset() {
 
     let out = fx.ok(&["font", "set", "monospace", "Mono B"]);
     assert!(
-        out.contains("updated 1/5 targets, started 0 reloads"),
+        out.starts_with("applied monospace font Mono B (preview): updated 1/5 targets"),
         "{out}"
     );
     assert!(

@@ -102,7 +102,7 @@ plywood apply [SCHEME]           # preview; slug or .yaml path; none = re-apply
 plywood polarity toggle          # preview the declared dark <-> light scheme
 plywood polarity set <dark|light>
 plywood font list                # fonts a preview may pick
-plywood font set <monospace|sans-serif|serif> <NAME>
+plywood font set <monospace|sansSerif|serif> <NAME>
 plywood pin                      # record the theme on screen in your config repo
 plywood reset                    # drop the preview, back to the pinned theme
 plywood status [--json]
