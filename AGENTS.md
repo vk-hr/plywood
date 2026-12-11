@@ -21,11 +21,12 @@ nixpkgs `base16-schemes` package ships only the Base16 set
 `docs/concept.md` is the product source of truth. Read it before any design
 work. Do not edit it unless asked.
 
-Status: prototype. `apply`, `polarity`, `font`, `accent`, `pin`, `reset`,
-`status`, `scheme list`, and `target list` work. Targets: kitty, kitty-font, btop,
-gtk-font, niri, zed, screws, and palette-json. `daemon` and `ipc` are stubs.
-The Home Manager module wires the targets and feeds Stylix. The NixOS
-module feeds system-level Stylix (console, greeter).
+Status: prototype. `apply`, `polarity`, `font`, `accent`, `wallpaper`, `pin`,
+`reset`, `status`, `scheme list`, `target list`, `daemon`, and `ipc` work.
+Targets: kitty, kitty-font, btop, gtk, gtk-scheme, gtk-accent, gtk-font, qt,
+niri, zed, screws, and palette-json. The Home Manager module wires the
+targets and feeds Stylix. The NixOS module feeds system-level Stylix
+(console, greeter).
 
 ## Repo layout
 
@@ -41,8 +42,8 @@ crates/plywood-core/    library: domain model and engine
   src/render.rs         Mustache variable subset, tinted-theming variables
   src/target.rs         built-in targets and target resolution
   src/reload.rs         non-blocking reload commands
-  src/daemon.rs         stub: long-running state owner
-  src/ipc.rs            stub: client protocol
+  src/daemon.rs         Unix-socket state owner and subscriber fanout
+  src/ipc.rs            newline-delimited JSON client protocol
   templates/            built-in target templates
 crates/plywood/         binary `plywood`: every layer is a subcommand
 flake.nix               packages, apps, overlay, homeManagerModules, lib,
@@ -68,18 +69,20 @@ plywood polarity toggle | set <dark|light>    # preview
 plywood font list                             # declared fonts and candidates
 plywood font set <monospace|sansSerif|serif> <NAME>   # preview
 plywood accent set <red|orange|yellow|green|cyan|blue|purple|brown>   # preview
+plywood wallpaper set <PATH> | clear          # preview; stores the path, no extraction
 plywood pin                                   # write the state on screen to statePath
 plywood reset                                 # drop the preview, apply the pinned state
 plywood status [--json]
 plywood scheme list
 plywood target list
-plywood daemon                                # stub
-plywood ipc send <JSON> | subscribe           # stub
+plywood daemon                                # own theme changes and notify subscribers
+plywood ipc send <JSON> | subscribe           # raw protocol; needs a running daemon
 ```
 
 The manifest defaults to `$XDG_CONFIG_HOME/plywood/manifest.json`, or
-`$PLYWOOD_MANIFEST`. For now the CLI runs the engine directly. Once the
-daemon exists, the CLI should go through IPC when a daemon is running.
+`$PLYWOOD_MANIFEST`. Theme-changing commands go through the daemon when
+its socket accepts a connection, and run the engine directly otherwise.
+The socket is `$XDG_RUNTIME_DIR/plywood/daemon.sock`, or `$PLYWOOD_SOCKET`.
 
 ## Manifest (contract with the Home Manager module)
 
@@ -161,8 +164,11 @@ The generation pins the theme. Runtime changes are previews.
 - **Accent:** a hue (`red`..`brown`). A state without one (written before
   accents existed) gets the declared accent on load. `accent set` keeps
   the scheme, and scheme or polarity changes keep the accent.
-- **Preview:** `apply`, `polarity`, `font set`, and `accent set` write
-  `previewPath`. The
+- **Wallpaper:** an absolute path, or null. `wallpaper set` stores it.
+  Scheme and polarity changes keep it. Plywood does not extract a palette
+  from the image.
+- **Preview:** `apply`, `polarity`, `font set`, `accent set`, and
+  `wallpaper` write `previewPath`. The
   screen shows the preview if there is one, else the pinned state. An
   apply that lands on the pinned state removes the preview. `reset` drops
   it.
@@ -208,7 +214,13 @@ The generation pins the theme. Runtime changes are previews.
   adds `base10`..`base17`.
 - `accent` is a hue name. Semantic colors are derived at render time, not
   stored.
-- Open: IPC transport and change notifications.
+- `wallpaper` is an absolute path or null. It is not a palette source.
+- IPC is newline-delimited JSON on a Unix socket. A request is
+  `{"id":1,"manifest":"/path","method":"apply","scheme":"slug"}`. Methods:
+  `apply`, `polarity` (`action` `toggle` or `set`), `font`, `accent`,
+  `wallpaper`, `pin`, `reset`, `subscribe`, `shutdown`. A reply is
+  `{"id":1,"ok":true,"result":{...}}`. Subscribers then get
+  `{"event":"changed","scheme":"...","polarity":"dark","accent":"blue","source":"preview"}`.
 - `fonts` is omitted when no role is set, and unset roles are omitted, so
   states without fonts keep the earlier format. Fonts are family names
   only; sizes stay in Nix.
@@ -225,9 +237,11 @@ The generation pins the theme. Runtime changes are previews.
   `targets.zed.enable` (default: `programs.zed-editor.enable`),
   `targets.screws.enable` (default: `programs.screws.enable`),
   `targets.niri.enable` (default: false), `targets.gtk.enable` (default:
-  `fonts.sansSerif` is set), and `stylix.enable` (default: whether the
-  Stylix module is imported). `renderedDir` is read-only, for includes and
-  other modules.
+  `fonts.sansSerif` is set), `targets.gtk.colors.enable` and
+  `targets.qt.enable` (default: false), `targets.custom.<name>`
+  (`{ template, output, reload }`), `daemon.enable` (default: true), and
+  `stylix.enable` (default: whether the Stylix module is imported).
+  `renderedDir` is read-only, for includes and other modules.
 - `fonts.{monospace,sansSerif,serif}` (`{ name, package }`, null when not
   themed), `fonts.candidates` (list of the same), and
   `fonts.sizes.applications` (default: Stylix's, else 11). All declared
@@ -338,17 +352,23 @@ The generation pins the theme. Runtime changes are previews.
   variables. A `reload` from the manifest runs as written.
 - `state-json` holds the theme on screen in the state schema. `theme-json`
   adds the resolved `semantic` colors (bare hex, `hues` nested).
+- Built-in templates use Base24 bright ANSI slots (`base12`..`base17`) for
+  kitty colors 9–14 and Zed's bright terminal colors. A Base16 scheme falls
+  back to `base08`..`base0E`, so that output is unchanged.
 - Built-in targets: `kitty` (`kitty.conf`, no reload: kitty watches its
   config), `kitty-font` (`kitty-font.conf`, `font_family`), `btop`
-  (`btop.theme`, reload `pkill -USR2 -x btop`), `gtk-font`
+  (`btop.theme`, reload `pkill -USR2 -x btop`), `gtk` (`gtk.css`,
+  `@define-color`; no reload: GTK reads it at startup), `gtk-scheme`
+  (`prefer-dark`/`prefer-light`; reload `dconf write` of `color-scheme`,
+  which xdg-desktop-portal-gtk serves), `gtk-accent` (GNOME named accent;
+  reload `dconf write` of `accent-color`), `gtk-font`
   (`gtk-font.txt` records the value; reload `dconf write
-  /org/gnome/desktop/interface/font-name`), `niri` (`niri.kdl`,
-  focus-ring and border colors, no reload), `zed` (`zed.json`, a theme
-  named "Plywood" from tinted-zed's base16 template, MIT; no default
+  /org/gnome/desktop/interface/font-name`), `qt` (`qt6ct-colors.conf`, a
+  21-color qt6ct palette; no reload: apps read it at startup), `niri`
+  (`niri.kdl`, focus-ring and border colors, no reload), `zed` (`zed.json`,
+  a theme named "Plywood" from tinted-zed's base16 template, MIT; no default
   reload), `screws` (`screws.json`, `theme-json`; reload `screws ctl theme
   reload`), and `palette-json` (`palette.json`).
-- Not yet: GTK colors (live reload needs research; GTK reads `gtk.css`
-  only at startup) and Qt (`qt6ct`).
 - Initial scope stays at the 6–8 live targets from the concept: Screws,
   Niri, GTK 3/4 + XDG portal, one terminal, one editor, Qt (`qt6ct`), and
   `btop`. Do not add static targets (SDDM, Plymouth, Firefox, GRUB).
@@ -374,19 +394,19 @@ Known fits (verify the version and process name when adding the target).
 On NixOS, wrapped programs run as `.<name>-wrapped`, so `pkill -x <name>`
 misses them; check with `ps -o comm=` on a real system:
 
-| App          | Reload                                                 | Precedent                |
-| ------------ | ------------------------------------------------------ | ------------------------ |
-| Screws       | `screws ctl theme reload`                              | Screws' own ctl          |
-| kitty        | none (`auto_reload_config`, kitty >= 0.47.1)           | kitty docs               |
-| Ghostty      | `pkill -USR2 -x ghostty`                               | Omarchy, Noctalia        |
-| Alacritty    | none (`live_config_reload`)                            | Omarchy (`touch` config) |
-| Helix        | `pkill -USR1 -x hx` (Helix >= 22.12)                   | Helix docs               |
-| btop         | `pkill -USR2 -x btop` (btop >= 1.3.1)                  | Omarchy, Caelestia       |
-| GTK          | `gsettings ... color-scheme prefer-dark/light`         | Caelestia, Noctalia      |
-| Qt (`qt6ct`) | none; apps pick it up on restart                       | Caelestia, Noctalia      |
-| niri         | none (included files are watched, niri >= 25.11)       | niri docs                |
-| Zed          | `touch -h` the themes entry (themes folder is watched) | Zed source               |
-| Foot, Neovim | not decided; research before adding                    |                          |
+| App          | Reload                                                            | Precedent                |
+| ------------ | ----------------------------------------------------------------- | ------------------------ |
+| Screws       | `screws ctl theme reload`                                         | Screws' own ctl          |
+| kitty        | none (`auto_reload_config`, kitty >= 0.47.1)                      | kitty docs               |
+| Ghostty      | `pkill -USR2 -x ghostty`                                          | Omarchy, Noctalia        |
+| Alacritty    | none (`live_config_reload`)                                       | Omarchy (`touch` config) |
+| Helix        | `pkill -USR1 -x hx` (Helix >= 22.12)                              | Helix docs               |
+| btop         | `pkill -USR2 -x btop` (btop >= 1.3.1)                             | Omarchy, Caelestia       |
+| GTK          | `dconf write` `color-scheme` and `accent-color`; CSS at app start | Noctalia, Caelestia      |
+| Qt (`qt6ct`) | none; apps pick the palette up on restart                         | Caelestia, Noctalia      |
+| niri         | none (included files are watched, niri >= 25.11)                  | niri docs                |
+| Zed          | `touch -h` the themes entry (themes folder is watched)            | Zed source               |
+| Foot, Neovim | not decided; research before adding                               |                          |
 
 Do not edit users' config files in place (Noctalia's `sed` approach). The
 Home Manager module wires includes once.

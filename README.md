@@ -161,28 +161,29 @@ plywood polarity set <dark|light>
 plywood font list                # fonts a preview may pick
 plywood font set <monospace|sansSerif|serif> <NAME>
 plywood accent set <HUE>         # red orange yellow green cyan blue purple brown
+plywood wallpaper set <PATH>     # store a path; does not extract a palette
+plywood wallpaper clear
 plywood pin                      # record the theme on screen in your config repo
 plywood reset                    # drop the preview, back to the pinned theme
 plywood status [--json]
 plywood scheme list
 plywood target list
-plywood daemon                   # not implemented yet
-plywood ipc send|subscribe       # not implemented yet
+plywood daemon                   # own theme changes; the CLI uses it when it is up
+plywood ipc send <JSON>          # one request; needs a running daemon
+plywood ipc subscribe            # print change events until the daemon stops
 ```
 
 All commands read `$XDG_CONFIG_HOME/plywood/manifest.json`, or the path
 given with `--manifest` or `$PLYWOOD_MANIFEST`. See
 [`AGENTS.md`](AGENTS.md) for the manifest and state formats.
 
-## Planned initial targets
+## Targets
 
-- Screws
-- Niri (included `.kdl`)
-- GTK 3/4 and XDG portal (CSS `@import`, `gsettings color-scheme`)
-- Terminal: Kitty, Foot, or Ghostty
-- Editor: Helix, Neovim, or Zed
-- Qt (`qt6ct`)
-- `btop`
+Wired by the Home Manager module when enabled: Screws, niri (you add the
+`include`), GTK colors and the portal color-scheme, the GTK UI font, kitty,
+Zed, Qt (`qt6ct`), and btop. `targets.custom.<name>` adds a live target from
+your own template. GTK CSS and the Qt palette apply when an app starts;
+polarity and the named GTK accent update live.
 
 Static targets (SDDM, Plymouth, Firefox, GRUB) stay on Stylix.
 
