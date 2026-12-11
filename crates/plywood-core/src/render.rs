@@ -8,7 +8,8 @@
 //!
 //! Font variables (`font-monospace`, `font-sans-serif`, `font-serif`,
 //! `font-size-applications`) are Plywood's own. They exist only when set, so
-//! a template that needs an undeclared font fails with a clear error.
+//! a template that needs an undeclared font fails with a clear error. So is
+//! `state-json`: the theme on screen in Plywood's state schema.
 
 use std::collections::BTreeMap;
 
@@ -104,6 +105,8 @@ mod tests {
             applications: Some(11.5),
         };
         add_font_variables(&mut vars, &fonts, &sizes);
+        let state = crate::state::ThemeState::from_scheme(&scheme, None, fonts);
+        vars.insert("state-json".into(), state.to_json());
         vars
     }
 
@@ -141,7 +144,12 @@ mod tests {
             let out = render(builtin.template, &vars)
                 .unwrap_or_else(|err| panic!("{}: {err}", builtin.name));
             let fonts = builtin.name.ends_with("-font");
-            assert_eq!(out.contains("1d2021"), !fonts, "{}", builtin.name);
+            // Color targets use base0D (gruvbox `83a598`); font targets use none.
+            assert_eq!(out.contains("83a598"), !fonts, "{}", builtin.name);
+            if builtin.output.ends_with(".json") {
+                serde_json::from_str::<serde_json::Value>(&out)
+                    .unwrap_or_else(|err| panic!("{}: invalid JSON: {err}", builtin.name));
+            }
             for arg in builtin.reload {
                 render(arg, &vars).unwrap_or_else(|err| panic!("{}: {err}", builtin.name));
             }

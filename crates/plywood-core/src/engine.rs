@@ -168,6 +168,7 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
 
     let mut vars = render::variables(&scheme);
     render::add_font_variables(&mut vars, &state.fonts, &manifest.fonts.sizes);
+    vars.insert("state-json".into(), state.to_json());
     let mut failures = Vec::new();
     let mut updated = Vec::new();
     for target in &targets {

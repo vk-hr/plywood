@@ -58,6 +58,29 @@ pub const BUILTINS: &[Builtin] = &[
         ],
     },
     Builtin {
+        name: "niri",
+        output: "niri.kdl",
+        template: include_str!("../templates/niri.kdl.mustache"),
+        // niri >= 25.11 watches included files and reloads on change.
+        reload: &[],
+    },
+    Builtin {
+        name: "zed",
+        output: "zed.json",
+        template: include_str!("../templates/zed.json.mustache"),
+        // Zed reloads a theme when its entry in `~/.config/zed/themes`
+        // changes. Plywood's file lives elsewhere, so the Home Manager
+        // module sets a reload that touches that entry.
+        reload: &[],
+    },
+    Builtin {
+        name: "screws",
+        output: "screws.json",
+        // The theme on screen in Plywood's state schema.
+        template: include_str!("../templates/screws.json.mustache"),
+        reload: &["screws", "ctl", "theme", "reload"],
+    },
+    Builtin {
         name: "palette-json",
         output: "palette.json",
         template: include_str!("../templates/palette.json.mustache"),
