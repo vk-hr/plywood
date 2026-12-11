@@ -65,6 +65,8 @@
           programs.plywood.package = lib.mkDefault self.packages.${pkgs.stdenv.hostPlatform.system}.plywood;
         };
 
+      nixosModules.default = ./nix/nixos-module.nix;
+
       lib = import ./nix/lib.nix { inherit (nixpkgs) lib; };
 
       checks = forAllSystems (pkgs: {
@@ -73,6 +75,16 @@
           inherit pkgs home-manager stylix;
           homeModule = self.homeManagerModules.default;
           plywood = self.packages.${pkgs.stdenv.hostPlatform.system}.plywood;
+        };
+        nixos-module = import ./nix/tests/nixos-module.nix {
+          inherit
+            pkgs
+            nixpkgs
+            home-manager
+            stylix
+            ;
+          nixosModule = self.nixosModules.default;
+          homeModule = self.homeManagerModules.default;
         };
       });
 
