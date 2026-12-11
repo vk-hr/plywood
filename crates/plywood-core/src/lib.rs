@@ -11,6 +11,7 @@ pub mod manifest;
 pub mod reload;
 pub mod render;
 pub mod scheme;
+pub mod semantic;
 pub mod state;
 pub mod target;
 

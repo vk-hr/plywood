@@ -358,6 +358,38 @@ fn font_set_rejects_unknown_fonts_and_undeclared_roles() {
 }
 
 #[test]
+fn accent_preview_survives_scheme_changes_and_follows_remaps() {
+    let fx = Fixture::new("accent");
+    fx.manifest_fields(
+        r#""semantic": { "roles": { "border": "base02" }, "hues": { "purple": "base0F" } }"#,
+    );
+    fx.ok(&["apply"]);
+    assert!(
+        fx.read("rendered/kitty.conf")
+            .contains("active_border_color #504945")
+    );
+    assert!(
+        fx.read("rendered/btop.theme")
+            .contains(r##"theme[hi_fg]="#83a598""##)
+    );
+
+    let out = fx.ok(&["accent", "set", "purple"]);
+    assert!(out.starts_with("applied accent purple (preview)"), "{out}");
+    // `purple` is remapped to base0F.
+    assert!(
+        fx.read("rendered/btop.theme")
+            .contains(r##"theme[hi_fg]="#d65d0e""##)
+    );
+    fx.ok(&["apply", "test-light"]);
+    assert!(fx.ok(&["status"]).contains("accent:   purple"));
+    fx.ok(&["pin"]);
+    assert!(fx.read(REPO_STATE).contains(r#""accent": "purple""#));
+    fx.ok(&["reset"]);
+    assert!(fx.ok(&["status"]).contains("accent:   blue"));
+    assert!(!fx.exists(PREVIEW));
+}
+
+#[test]
 fn unknown_scheme_fails_without_writing_state() {
     let fx = Fixture::new("unknown");
     let out = fx.run(&["apply", "nope"]);

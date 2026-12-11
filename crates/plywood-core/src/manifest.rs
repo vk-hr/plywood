@@ -12,6 +12,7 @@ use serde::Deserialize;
 
 use crate::fonts::Fonts;
 use crate::scheme::Polarity;
+use crate::semantic::{Hue, SemanticConfig};
 use crate::target::{self, Target};
 use crate::{Error, Result, check_version, io_error, xdg_dir};
 
@@ -48,6 +49,9 @@ pub struct Manifest {
     /// Declared fonts and the fonts a preview may pick.
     #[serde(default)]
     pub fonts: FontConfig,
+    /// Remaps of semantic roles and hues to palette keys.
+    #[serde(default)]
+    pub semantic: SemanticConfig,
     #[serde(default)]
     pub targets: Vec<TargetConfig>,
 }
@@ -102,11 +106,15 @@ impl FontConfig {
     }
 }
 
-/// Declared appearance: the starting polarity and the scheme for each one.
+/// Declared appearance: the starting polarity, the scheme for each one, and
+/// the accent hue.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Appearance {
     pub polarity: Polarity,
+    /// Pinned when the pinned state names no accent.
+    #[serde(default)]
+    pub accent: Hue,
     #[serde(default)]
     pub dark: Option<String>,
     #[serde(default)]
@@ -194,6 +202,8 @@ impl Manifest {
                 resolve(template);
             }
         }
+
+        manifest.semantic.validate().map_err(invalid)?;
 
         // Font names end up in a quoted dconf value (`gtk-font`).
         for name in manifest.fonts.choices() {
@@ -361,6 +371,33 @@ mod tests {
         );
         assert!(load(r#"{ "monospace": " " }"#).is_err());
         assert!(load(r#"{ "monospace": "Inter " }"#).is_err());
+    }
+
+    #[test]
+    fn reads_accent_and_rejects_bad_semantic_remaps() {
+        let dir = temp_dir("manifest-semantic");
+        let path = dir.join("manifest.json");
+        let load = |appearance: &str, semantic: &str| {
+            std::fs::write(
+                &path,
+                format!(
+                    r#"{{ "version": 1, "statePath": "s.json",
+                          "appearance": {{ "polarity": "dark", "dark": "x" {appearance} }},
+                          "semantic": {semantic} }}"#
+                ),
+            )
+            .unwrap();
+            Manifest::load(&path).map_err(|err| err.to_string())
+        };
+        let manifest = load("", r#"{ "roles": { "border": "base0a" } }"#).unwrap();
+        assert_eq!(manifest.appearance.accent, Hue::Blue);
+        assert_eq!(manifest.semantic.roles["border"], "base0A");
+        let manifest = load(r#", "accent": "green""#, "{}").unwrap();
+        assert_eq!(manifest.appearance.accent, Hue::Green);
+        assert!(load(r#", "accent": "pink""#, "{}").is_err());
+        let err = load("", r#"{ "roles": { "accent": "base08" } }"#).unwrap_err();
+        assert!(err.contains("unknown semantic role `accent`"), "{err}");
+        assert!(load("", r#"{ "hues": { "red": "base24" } }"#).is_err());
     }
 
     #[test]

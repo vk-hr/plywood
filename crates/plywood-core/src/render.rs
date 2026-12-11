@@ -8,14 +8,19 @@
 //!
 //! Font variables (`font-monospace`, `font-sans-serif`, `font-serif`,
 //! `font-size-applications`) are Plywood's own. They exist only when set, so
-//! a template that needs an undeclared font fails with a clear error. So is
-//! `state-json`: the theme on screen in Plywood's state schema.
+//! a template that needs an undeclared font fails with a clear error. So are
+//! the semantic colors (`accent-hex`, `background-alt-hex`, `hue-red-hex`,
+//! with the same channel variants as palette keys), `state-json` (the theme
+//! on screen in Plywood's state schema), and `theme-json` (the same, plus
+//! the resolved `semantic` colors).
 
 use std::collections::BTreeMap;
 
 use crate::fonts::Fonts;
 use crate::manifest::FontSizes;
-use crate::scheme::{Polarity, Scheme};
+use crate::scheme::{Polarity, Rgb, Scheme};
+use crate::semantic::Semantic;
+use crate::state::ThemeState;
 
 /// Builds the template variables for a scheme.
 pub fn variables(scheme: &Scheme) -> BTreeMap<String, String> {
@@ -30,19 +35,50 @@ pub fn variables(scheme: &Scheme) -> BTreeMap<String, String> {
     set("scheme-is-light-variant".into(), light.to_string());
     set("scheme-is-dark-variant".into(), (!light).to_string());
     for (key, color) in &scheme.palette {
-        let hex = color.hex();
-        set(format!("{key}-hex"), hex.clone());
-        for (i, channel) in ["r", "g", "b"].into_iter().enumerate() {
-            let value = color.0[i];
-            set(format!("{key}-hex-{channel}"), hex[i * 2..i * 2 + 2].into());
-            set(format!("{key}-rgb-{channel}"), value.to_string());
-            set(
-                format!("{key}-dec-{channel}"),
-                format!("{:.4}", f64::from(value) / 255.0),
-            );
-        }
+        add_color(&mut vars, key, *color);
     }
     vars
+}
+
+/// `<name>-hex` and its per-channel variants, as the builder spec names
+/// them for palette keys.
+fn add_color(vars: &mut BTreeMap<String, String>, name: &str, color: Rgb) {
+    let hex = color.hex();
+    for (i, channel) in ["r", "g", "b"].into_iter().enumerate() {
+        let value = color.0[i];
+        vars.insert(
+            format!("{name}-hex-{channel}"),
+            hex[i * 2..i * 2 + 2].into(),
+        );
+        vars.insert(format!("{name}-rgb-{channel}"), value.to_string());
+        vars.insert(
+            format!("{name}-dec-{channel}"),
+            format!("{:.4}", f64::from(value) / 255.0),
+        );
+    }
+    vars.insert(format!("{name}-hex"), hex);
+}
+
+/// Adds the semantic colors, `state-json`, and `theme-json`.
+pub fn add_semantic_variables(
+    vars: &mut BTreeMap<String, String>,
+    state: &ThemeState,
+    semantic: &Semantic,
+) {
+    for (name, color) in semantic.variables() {
+        add_color(vars, &name, color);
+    }
+    #[derive(serde::Serialize)]
+    struct Theme<'a> {
+        #[serde(flatten)]
+        state: &'a ThemeState,
+        semantic: &'a Semantic,
+    }
+    vars.insert("state-json".into(), state.to_json());
+    let theme = Theme { state, semantic };
+    let mut json = serde_json::to_string_pretty(&theme).expect("theme serializes");
+    json.push('\n');
+    vars.insert("theme-json".into(), json);
 }
 
 /// Adds the font variables for the set roles and sizes.
@@ -90,6 +126,7 @@ pub fn render(template: &str, vars: &BTreeMap<String, String>) -> Result<String,
 mod tests {
     use super::*;
     use crate::scheme::tests::GRUVBOX_DARK;
+    use crate::semantic::{Hue, SemanticConfig};
     use crate::target::BUILTINS;
     use std::path::Path;
 
@@ -105,8 +142,9 @@ mod tests {
             applications: Some(11.5),
         };
         add_font_variables(&mut vars, &fonts, &sizes);
-        let state = crate::state::ThemeState::from_scheme(&scheme, None, fonts);
-        vars.insert("state-json".into(), state.to_json());
+        let state = ThemeState::from_scheme(&scheme, None, fonts, Hue::Blue);
+        let semantic = Semantic::resolve(&scheme, Hue::Blue, &SemanticConfig::default());
+        add_semantic_variables(&mut vars, &state, &semantic);
         vars
     }
 
@@ -123,6 +161,12 @@ mod tests {
         assert_eq!(vars["font-sans-serif"], "Inter");
         assert_eq!(vars["font-size-applications"], "11.5");
         assert!(!vars.contains_key("font-serif"));
+        assert_eq!(vars["accent-hex"], "83a598");
+        assert_eq!(vars["background-alt-hex-r"], "3c");
+        assert_eq!(vars["hue-red-dec-g"], vars["base08-dec-g"]);
+        let theme: serde_json::Value = serde_json::from_str(&vars["theme-json"]).unwrap();
+        assert_eq!(theme["accent"], "blue");
+        assert_eq!(theme["semantic"]["foregroundMuted"], "665c54");
     }
 
     #[test]

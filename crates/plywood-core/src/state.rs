@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::fonts::Fonts;
 use crate::scheme::{Polarity, RawScheme, Scheme, System};
+use crate::semantic::Hue;
 use crate::{Error, Result, check_version, write_atomic};
 
 /// Current `theme-state.json` schema version.
@@ -42,10 +43,19 @@ pub struct ThemeState {
     /// pre-font file format.
     #[serde(default, skip_serializing_if = "Fonts::is_empty")]
     pub fonts: Fonts,
+    /// The hue behind the `accent` role. States written before accents
+    /// existed lack it; loading fills in the declared accent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accent: Option<Hue>,
 }
 
 impl ThemeState {
-    pub fn from_scheme(scheme: &Scheme, wallpaper: Option<String>, fonts: Fonts) -> Self {
+    pub fn from_scheme(
+        scheme: &Scheme,
+        wallpaper: Option<String>,
+        fonts: Fonts,
+        accent: Hue,
+    ) -> Self {
         Self {
             version: VERSION,
             scheme: scheme.slug.clone(),
@@ -60,6 +70,7 @@ impl ThemeState {
                 .collect(),
             wallpaper,
             fonts,
+            accent: Some(accent),
         }
     }
 
@@ -139,7 +150,7 @@ mod tests {
     #[test]
     fn round_trips_through_disk() {
         let scheme = Scheme::from_yaml("gruvbox", GRUVBOX_DARK, Path::new("g.yaml")).unwrap();
-        let state = ThemeState::from_scheme(&scheme, None, Fonts::default());
+        let state = ThemeState::from_scheme(&scheme, None, Fonts::default(), Hue::Blue);
         let path = temp_dir("state").join("theme-state.json");
         assert_eq!(ThemeState::load(&path).unwrap(), None);
         state.save(&path).unwrap();
@@ -148,10 +159,11 @@ mod tests {
         assert_eq!(loaded.palette["base00"], "1d2021");
         assert_eq!(loaded.to_scheme("theme-state.json").unwrap(), scheme);
         assert!(!state.to_json().contains("fonts"));
+        assert!(state.to_json().contains(r#""accent": "blue""#));
 
         let mut fonts = Fonts::default();
         fonts.set(crate::fonts::Role::Monospace, "Iosevka".into());
-        let state = ThemeState::from_scheme(&scheme, None, fonts);
+        let state = ThemeState::from_scheme(&scheme, None, fonts, Hue::Purple);
         state.save(&path).unwrap();
         assert_eq!(ThemeState::load(&path).unwrap().unwrap(), state);
     }
@@ -159,7 +171,7 @@ mod tests {
     #[test]
     fn save_to_repo_needs_folder_and_skips_unchanged() {
         let scheme = Scheme::from_yaml("gruvbox", GRUVBOX_DARK, Path::new("g.yaml")).unwrap();
-        let state = ThemeState::from_scheme(&scheme, None, Fonts::default());
+        let state = ThemeState::from_scheme(&scheme, None, Fonts::default(), Hue::Blue);
         let dir = temp_dir("state-repo");
         let missing = dir.join("not-mounted");
         let err = state

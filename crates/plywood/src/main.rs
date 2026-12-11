@@ -10,6 +10,7 @@ use plywood_core::engine::{self, Request, Source};
 use plywood_core::fonts::Role;
 use plywood_core::manifest::Manifest;
 use plywood_core::scheme::{self, Polarity};
+use plywood_core::semantic::Hue;
 use plywood_core::state::ThemeState;
 use plywood_core::target::TemplateSource;
 use plywood_core::{Error, Result};
@@ -63,6 +64,11 @@ enum Command {
     Font {
         #[command(subcommand)]
         action: FontAction,
+    },
+    /// Preview the accent hue.
+    Accent {
+        #[command(subcommand)]
+        action: AccentAction,
     },
     /// Write the state on screen to the repo state file. The next rebuild
     /// pins it.
@@ -145,6 +151,39 @@ impl From<RoleArg> for Role {
 }
 
 #[derive(Debug, Subcommand)]
+enum AccentAction {
+    /// Use a hue for the `accent` role.
+    Set { hue: HueArg },
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum HueArg {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Cyan,
+    Blue,
+    Purple,
+    Brown,
+}
+
+impl From<HueArg> for Hue {
+    fn from(arg: HueArg) -> Self {
+        match arg {
+            HueArg::Red => Self::Red,
+            HueArg::Orange => Self::Orange,
+            HueArg::Yellow => Self::Yellow,
+            HueArg::Green => Self::Green,
+            HueArg::Cyan => Self::Cyan,
+            HueArg::Blue => Self::Blue,
+            HueArg::Purple => Self::Purple,
+            HueArg::Brown => Self::Brown,
+        }
+    }
+}
+
+#[derive(Debug, Subcommand)]
 enum SchemeAction {
     /// List scheme slugs from the manifest's scheme directories.
     List,
@@ -192,6 +231,9 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Font {
             action: FontAction::List,
         } => return list_fonts(&load_manifest(cli.manifest)?),
+        Command::Accent {
+            action: AccentAction::Set { hue },
+        } => Request::Accent(hue.into()),
         Command::Reset => Request::Reset,
         Command::Pin => return pin(&load_manifest(cli.manifest)?),
         Command::Status { json } => return status(&load_manifest(cli.manifest)?, json),
@@ -231,6 +273,7 @@ fn apply(manifest: &Manifest, request: &Request) -> Result<ExitCode> {
     let reloads = outcome.reloads_started;
     let what = match request {
         Request::Font(role, name) => format!("{role} font {name} ({})", outcome.source),
+        Request::Accent(hue) => format!("accent {hue} ({})", outcome.source),
         _ => format!(
             "{} ({}, {})",
             outcome.state.scheme, outcome.state.polarity, outcome.source
@@ -275,6 +318,8 @@ fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
     outln!("scheme:   {} ({})", state.scheme, state.name);
     outln!("polarity: {}", state.polarity);
     outln!("system:   {}", state.system.as_str());
+    let accent = state.accent.unwrap_or(manifest.appearance.accent);
+    outln!("accent:   {accent}");
     if !state.fonts.is_empty() {
         let fonts: Vec<_> = state
             .fonts
@@ -374,6 +419,7 @@ mod tests {
             &["font", "list"],
             &["font", "set", "sansSerif", "Inter"],
             &["font", "set", "sans-serif", "Inter"],
+            &["accent", "set", "purple"],
             &["pin"],
             &["reset"],
             &["status", "--json"],
@@ -388,5 +434,6 @@ mod tests {
             assert!(Cli::try_parse_from(argv).is_ok(), "{args:?}");
         }
         assert!(Cli::try_parse_from(["plywood", "polarity", "set", "ink"]).is_err());
+        assert!(Cli::try_parse_from(["plywood", "accent", "set", "pink"]).is_err());
     }
 }

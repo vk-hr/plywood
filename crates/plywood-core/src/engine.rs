@@ -20,6 +20,7 @@ use crate::fonts::Role;
 use crate::manifest::Manifest;
 use crate::render;
 use crate::scheme::{Polarity, Scheme};
+use crate::semantic::{Hue, Semantic};
 use crate::state::ThemeState;
 use crate::target::Target;
 use crate::{Error, Result, io_error, reload, write_atomic};
@@ -37,6 +38,8 @@ pub enum Request {
     TogglePolarity,
     /// Use a declared font or candidate for a role. Keeps the scheme.
     Font(Role, String),
+    /// Use a hue for the `accent` role. Keeps the scheme.
+    Accent(Hue),
     /// Drop the preview and apply the pinned state.
     Reset,
 }
@@ -82,7 +85,7 @@ pub struct Outcome {
 }
 
 /// The state the current generation pins. Its fonts cover exactly the
-/// declared roles.
+/// declared roles, and it has an accent.
 pub fn pinned_state(manifest: &Manifest) -> Result<Current> {
     if let Some(path) = &manifest.pinned_state {
         let state = ThemeState::load(path)?.ok_or_else(|| Error::Io {
@@ -90,13 +93,18 @@ pub fn pinned_state(manifest: &Manifest) -> Result<Current> {
             source: ErrorKind::NotFound.into(),
         })?;
         return Ok(Current {
-            state: with_declared_fonts(state, manifest),
+            state: fit(state, manifest),
             source: Source::Pinned,
         });
     }
     let scheme = declared(manifest, manifest.appearance.polarity)?;
     Ok(Current {
-        state: ThemeState::from_scheme(&scheme, None, manifest.fonts.declared()),
+        state: ThemeState::from_scheme(
+            &scheme,
+            None,
+            manifest.fonts.declared(),
+            manifest.appearance.accent,
+        ),
         source: Source::Declared,
     })
 }
@@ -105,7 +113,7 @@ pub fn pinned_state(manifest: &Manifest) -> Result<Current> {
 pub fn current_state(manifest: &Manifest) -> Result<Current> {
     match ThemeState::load(&manifest.preview_path())? {
         Some(state) => Ok(Current {
-            state: with_declared_fonts(state, manifest),
+            state: fit(state, manifest),
             source: Source::Preview,
         }),
         None => pinned_state(manifest),
@@ -126,13 +134,13 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
         Err(err) => return Err(err),
     };
     let (base, origin) = match preview {
-        Some(state) if *request != Request::Reset => (
-            with_declared_fonts(state, manifest),
-            preview_path.display().to_string(),
-        ),
+        Some(state) if *request != Request::Reset => {
+            (fit(state, manifest), preview_path.display().to_string())
+        }
         _ => (pinned.state.clone(), pinned_origin(manifest)),
     };
     let mut fonts = base.fonts.clone();
+    let mut accent = base.accent.unwrap_or(manifest.appearance.accent);
     let scheme = match request {
         Request::Current | Request::Reset => base.to_scheme(&origin)?,
         Request::Font(role, name) => {
@@ -145,13 +153,17 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
             fonts.set(*role, name.clone());
             base.to_scheme(&origin)?
         }
+        Request::Accent(hue) => {
+            accent = *hue;
+            base.to_scheme(&origin)?
+        }
         Request::Scheme(name) => Scheme::find(name, &manifest.scheme_dirs)?,
         // Already in that polarity: keep a scheme chosen at runtime.
         Request::SetPolarity(polarity) if base.polarity == *polarity => base.to_scheme(&origin)?,
         Request::SetPolarity(polarity) => declared(manifest, *polarity)?,
         Request::TogglePolarity => declared(manifest, base.polarity.toggle())?,
     };
-    let state = ThemeState::from_scheme(&scheme, base.wallpaper, fonts);
+    let state = ThemeState::from_scheme(&scheme, base.wallpaper, fonts, accent);
     let targets = manifest.targets()?;
 
     // Record before rendering: a failed write must leave rendered files alone.
@@ -166,9 +178,10 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
         Source::Preview
     };
 
+    let semantic = Semantic::resolve(&scheme, accent, &manifest.semantic);
     let mut vars = render::variables(&scheme);
     render::add_font_variables(&mut vars, &state.fonts, &manifest.fonts.sizes);
-    vars.insert("state-json".into(), state.to_json());
+    render::add_semantic_variables(&mut vars, &state, &semantic);
     let mut failures = Vec::new();
     let mut updated = Vec::new();
     for target in &targets {
@@ -215,10 +228,12 @@ pub fn pin(manifest: &Manifest) -> Result<(ThemeState, bool)> {
     Ok((current.state, changed))
 }
 
-/// Fits a saved state's fonts to the roles and fonts the manifest offers.
-fn with_declared_fonts(mut state: ThemeState, manifest: &Manifest) -> ThemeState {
+/// Fits a saved state to the manifest: fonts to the roles and fonts it
+/// offers, and the declared accent when the state has none.
+fn fit(mut state: ThemeState, manifest: &Manifest) -> ThemeState {
     let fonts = &manifest.fonts;
     state.fonts = state.fonts.within(&fonts.declared(), &fonts.choices());
+    state.accent.get_or_insert(manifest.appearance.accent);
     state
 }
 
