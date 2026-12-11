@@ -138,6 +138,7 @@ The generation pins the theme. Runtime changes are previews.
 - Plywood never creates the repo state file's folder. A missing folder
   means a missing or unmounted checkout, so `pin` fails, and with `autoPin`
   the apply fails before rendering anything. Previews do not need the repo.
+  Users commit a `.gitkeep` there until the first pin (README).
 - State is written before targets render, so a failed write changes no
   rendered file.
 - If the preview is unreadable, bare `plywood apply` fails. Other requests

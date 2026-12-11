@@ -57,7 +57,8 @@ programs.plywood = {
     dark = "gruvbox-dark-hard";
     light = "gruvbox-light-hard";
   };
-  # A writable checkout of this config. The folder must exist.
+  # A writable checkout of this config. The folder must exist; commit a
+  # `.gitkeep` in it so fresh clones have it.
   statePath = "/home/me/nixos-config/plywood/theme-state.json";
   # Uncomment after the first `plywood pin` and `git add`:
   # stateFile = ./plywood/theme-state.json;
@@ -117,7 +118,8 @@ To keep a preview, run `plywood pin`, then rebuild. This needs:
 - **A writable checkout.** `statePath` must point into a checkout your user
   can write, not a root-owned `/etc/nixos`. Its folder must already exist:
   `plywood pin` refuses to create it, so a missing or unmounted checkout
-  fails loudly.
+  fails loudly. Git does not track empty folders, so commit a `.gitkeep`
+  in it until the first pin, or fresh clones will lack it.
 - **A tracked state file.** `git add` it once, because flakes ignore
   untracked files. Each pin then shows up as a change in your repo, and
   other machines see it only after you commit it. Hosts that share one
