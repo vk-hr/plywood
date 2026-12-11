@@ -25,15 +25,21 @@ in
     type = lib.types.bool;
     default = false;
     description = ''
-      Render `${cfg.renderedDir}/niri.kdl` with focus-ring and border
-      colors, and the `cursor` when set. Add `include optional=true
-      "<file>"` at the end of your niri config (niri >= 26.04); niri
-      reloads it on change.
+      Render `${cfg.renderedDir}/niri-layout.kdl` (focus-ring off, border
+      on; include it before the main config, in place of Stylix's
+      `stylix.kdl`) and `${cfg.renderedDir}/niri.kdl` with focus-ring and
+      border colors, and the `cursor` when set. Add `include optional=true
+      "<niri.kdl>"` at the end of your niri config (niri >= 26.04); niri
+      reloads included files on change.
     '';
   };
 
   config = lib.mkIf (cfg.enable && target.enable) {
     programs.plywood.internal.targets = [
+      {
+        name = "niri-layout";
+        output = "niri-layout.kdl";
+      }
       (
         {
           name = "niri";

@@ -56,7 +56,7 @@ do not need runtime previews.
 
 - [ ] **niri**
   - [x] Focus-ring and border colors through an included KDL file.
-  - [ ] Own the layout defaults currently supplied by `stylix.kdl`.
+  - [x] Own the layout defaults currently supplied by `stylix.kdl`.
   - [x] Apply the configured cursor without Stylix.
 - [ ] **GTK**
   - [x] GTK 3 and GTK 4 CSS colors.

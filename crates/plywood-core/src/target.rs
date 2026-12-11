@@ -124,6 +124,14 @@ pub const BUILTINS: &[Builtin] = &[
         reload: &[],
     },
     Builtin {
+        name: "niri-layout",
+        output: "niri-layout.kdl",
+        // Include before the main config, in place of Stylix's stylix.kdl.
+        // The color include stays last so it can override these defaults.
+        template: include_str!("../../../targets/niri/niri-layout.kdl.mustache"),
+        reload: &[],
+    },
+    Builtin {
         name: "zed",
         output: "zed.json",
         template: include_str!("../../../targets/zed/zed.json.mustache"),

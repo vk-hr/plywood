@@ -243,6 +243,11 @@ let
     "renderedDir is exposed" =
       plain.programs.plywood.renderedDir == "/home/test/.cache/plywood/rendered";
     "niri is opt-in" = !plain.programs.plywood.targets.niri.enable;
+    "niri layout replaces stylix.kdl" =
+      lib.any (t: t.name == "niri-layout")
+        (evalHome [
+          { programs.plywood.targets.niri.enable = true; }
+        ]).programs.plywood.internal.targets;
     "zed uses the Plywood theme" = plain.programs.zed-editor.userSettings.theme == "Plywood";
     "zed theme links out of the store" = plain.xdg.configFile."zed/themes/plywood.json".source != null;
     "stylix zed colors are off" = !styled.stylix.targets.zed.colors.enable;

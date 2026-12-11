@@ -267,7 +267,10 @@ mod tests {
                 .unwrap_or_else(|err| panic!("{}: {err}", builtin.name));
             let fonts = builtin.name.ends_with("-font");
             // These record a word, not a palette color.
-            let word = matches!(builtin.name, "gtk-scheme" | "gtk-accent" | "gtk-icons");
+            let word = matches!(
+                builtin.name,
+                "gtk-scheme" | "gtk-accent" | "gtk-icons" | "niri-layout"
+            );
             // Color targets use base0D (gruvbox `83a598`).
             assert_eq!(out.contains("83a598"), !fonts && !word, "{}", builtin.name);
             if builtin.output.ends_with(".json") {
