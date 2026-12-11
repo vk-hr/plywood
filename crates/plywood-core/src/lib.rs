@@ -64,15 +64,20 @@ pub enum Error {
     #[error("could not start reload `{command}`: {source}")]
     Reload { command: String, source: io::Error },
 
+    #[error("wallpaper path `{path}`: {reason}")]
+    Wallpaper { path: String, reason: &'static str },
+
+    #[error("a plywood daemon is already running")]
+    DaemonRunning,
+
+    #[error("ipc: {0}")]
+    Ipc(String),
+
     #[error("no {0} font is declared; set `programs.plywood.fonts.{0}`")]
     FontRoleNotDeclared(fonts::Role),
 
     #[error("font `{0}` is not a candidate; add it to `programs.plywood.fonts.candidates`")]
     FontNotCandidate(String),
-
-    /// The requested operation exists in the CLI but has no implementation yet.
-    #[error("`{0}` is not implemented yet")]
-    NotImplemented(&'static str),
 }
 
 /// Result alias for Plywood operations.

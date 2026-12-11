@@ -42,6 +42,51 @@ pub const BUILTINS: &[Builtin] = &[
         reload: &["pkill", "-USR2", "-x", "btop"],
     },
     Builtin {
+        name: "gtk",
+        output: "gtk.css",
+        template: include_str!("../templates/gtk.css.mustache"),
+        // GTK 3 and GTK 4 read `gtk.css` at startup. GTK 4.22 can be forced
+        // to re-read it by pulsing an a11y setting; that flickers the
+        // setting, so Plywood does not. Polarity and the named accent are
+        // the `gtk-scheme` and `gtk-accent` targets.
+        reload: &[],
+    },
+    Builtin {
+        name: "gtk-scheme",
+        output: "gtk-scheme.txt",
+        template: include_str!("../templates/gtk-scheme.txt.mustache"),
+        // xdg-desktop-portal-gtk reads this key and serves it as
+        // `org.freedesktop.appearance` `color-scheme`. `dconf` talks to
+        // dconf-service; `gsettings` can write to memory and change nothing.
+        reload: &[
+            "dconf",
+            "write",
+            "/org/gnome/desktop/interface/color-scheme",
+            "'{{color-scheme}}'",
+        ],
+    },
+    Builtin {
+        name: "gtk-accent",
+        output: "gtk-accent.txt",
+        template: include_str!("../templates/gtk-accent.txt.mustache"),
+        // libadwaita snaps this to a named accent and updates live.
+        reload: &[
+            "dconf",
+            "write",
+            "/org/gnome/desktop/interface/accent-color",
+            "'{{gnome-accent}}'",
+        ],
+    },
+    Builtin {
+        name: "qt",
+        output: "qt6ct-colors.conf",
+        template: include_str!("../templates/qt6ct.conf.mustache"),
+        // qt6ct reads the palette when an app starts. It watches its config
+        // directory for files appearing, not the contents of a scheme file,
+        // so a running app keeps the palette it started with.
+        reload: &[],
+    },
+    Builtin {
         name: "gtk-font",
         output: "gtk-font.txt",
         // The output records the value written to dconf, so an unchanged

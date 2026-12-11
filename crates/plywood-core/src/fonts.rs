@@ -27,6 +27,16 @@ impl Role {
         }
     }
 
+    /// `sansSerif` or `sans-serif`.
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "monospace" => Some(Self::Monospace),
+            "sansSerif" | "sans-serif" => Some(Self::SansSerif),
+            "serif" => Some(Self::Serif),
+            _ => None,
+        }
+    }
+
     /// The template variable holding this role's font name.
     pub fn variable(self) -> &'static str {
         match self {

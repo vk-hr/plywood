@@ -1,13 +1,14 @@
 //! `plywood` command-line entry point. Every layer is a subcommand.
 
-use std::fmt;
-use std::io::{self, Write};
-use std::path::PathBuf;
-use std::process::{self, ExitCode};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+mod output;
 
 use clap::{Parser, Subcommand, ValueEnum};
 use plywood_core::engine::{self, Request, Source};
 use plywood_core::fonts::Role;
+use plywood_core::ipc::{self, ApplyResult, PinResult};
 use plywood_core::manifest::Manifest;
 use plywood_core::scheme::{self, Polarity};
 use plywood_core::semantic::Hue;
@@ -16,25 +17,6 @@ use plywood_core::target::TemplateSource;
 use plywood_core::{Error, Result};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::filter::LevelFilter;
-
-/// Like `println!`, but a closed pipe (`plywood scheme list | head`) ends
-/// the process quietly instead of panicking.
-macro_rules! outln {
-    ($($arg:tt)*) => {
-        write_stdout(format_args!("{}\n", format_args!($($arg)*)))
-    };
-}
-
-fn write_stdout(args: fmt::Arguments) {
-    match io::stdout().lock().write_fmt(args) {
-        Ok(()) => {}
-        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => process::exit(0),
-        Err(err) => {
-            eprintln!("plywood: stdout: {err}");
-            process::exit(1);
-        }
-    }
-}
 
 /// Live theming daemon and CLI for NixOS and Home Manager.
 #[derive(Debug, Parser)]
@@ -69,6 +51,11 @@ enum Command {
     Accent {
         #[command(subcommand)]
         action: AccentAction,
+    },
+    /// Preview a wallpaper path. Does not extract a palette.
+    Wallpaper {
+        #[command(subcommand)]
+        action: WallpaperAction,
     },
     /// Write the state on screen to the repo state file. The next rebuild
     /// pins it.
@@ -184,6 +171,14 @@ impl From<HueArg> for Hue {
 }
 
 #[derive(Debug, Subcommand)]
+enum WallpaperAction {
+    /// Store an absolute path, or the canonical path of an existing file.
+    Set { path: PathBuf },
+    /// Clear the wallpaper path.
+    Clear,
+}
+
+#[derive(Debug, Subcommand)]
 enum SchemeAction {
     /// List scheme slugs from the manifest's scheme directories.
     List,
@@ -217,7 +212,43 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<ExitCode> {
     tracing::debug!(command = ?cli.command, "dispatching");
-    let request = match cli.command {
+    let path = manifest_path(cli.manifest);
+    match cli.command {
+        Command::Daemon => {
+            plywood_core::daemon::run(&path)?;
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Ipc {
+            action: IpcAction::Send { request },
+        } => ipc_send(&path, &request),
+        Command::Ipc {
+            action: IpcAction::Subscribe,
+        } => subscribe(&path),
+        Command::Font {
+            action: FontAction::List,
+        } => list_fonts(&Manifest::load(&path)?),
+        Command::Scheme {
+            action: SchemeAction::List,
+        } => {
+            for slug in scheme::list(&Manifest::load(&path)?.scheme_dirs)? {
+                outln!("{slug}");
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        Command::Target {
+            action: TargetAction::List,
+        } => list_targets(&Manifest::load(&path)?),
+        Command::Status { json } => status(&Manifest::load(&path)?, json),
+        Command::Pin => pin(&path, &Manifest::load(&path)?),
+        command => {
+            let request = request_of(command)?;
+            mutate(&path, &Manifest::load(&path)?, &request)
+        }
+    }
+}
+
+fn request_of(command: Command) -> Result<Request> {
+    Ok(match command {
         Command::Apply { scheme } => scheme.map_or(Request::Current, Request::Scheme),
         Command::Polarity {
             action: PolarityAction::Toggle,
@@ -228,83 +259,113 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Font {
             action: FontAction::Set { role, name },
         } => Request::Font(role.into(), name),
-        Command::Font {
-            action: FontAction::List,
-        } => return list_fonts(&load_manifest(cli.manifest)?),
         Command::Accent {
             action: AccentAction::Set { hue },
         } => Request::Accent(hue.into()),
+        Command::Wallpaper {
+            action: WallpaperAction::Set { path },
+        } => Request::Wallpaper(Some(wallpaper_path(&path)?)),
+        Command::Wallpaper {
+            action: WallpaperAction::Clear,
+        } => Request::Wallpaper(None),
         Command::Reset => Request::Reset,
-        Command::Pin => return pin(&load_manifest(cli.manifest)?),
-        Command::Status { json } => return status(&load_manifest(cli.manifest)?, json),
-        Command::Scheme {
-            action: SchemeAction::List,
-        } => {
-            let manifest = load_manifest(cli.manifest)?;
-            for slug in scheme::list(&manifest.scheme_dirs)? {
-                outln!("{slug}");
-            }
-            return Ok(ExitCode::SUCCESS);
-        }
-        Command::Target {
-            action: TargetAction::List,
-        } => return list_targets(&load_manifest(cli.manifest)?),
-        Command::Daemon => return Err(Error::NotImplemented("daemon")),
-        Command::Ipc {
-            action: IpcAction::Send { .. },
-        } => return Err(Error::NotImplemented("ipc send")),
-        Command::Ipc {
-            action: IpcAction::Subscribe,
-        } => return Err(Error::NotImplemented("ipc subscribe")),
-    };
-    apply(&load_manifest(cli.manifest)?, &request)
-}
-
-fn load_manifest(path: Option<PathBuf>) -> Result<Manifest> {
-    let path = path
-        .or_else(Manifest::default_path)
-        .unwrap_or_else(|| PathBuf::from("manifest.json"));
-    Manifest::load(&path)
-}
-
-fn apply(manifest: &Manifest, request: &Request) -> Result<ExitCode> {
-    let outcome = engine::apply(manifest, request)?;
-    let total = manifest.targets.len();
-    let reloads = outcome.reloads_started;
-    let what = match request {
-        Request::Font(role, name) => format!("{role} font {name} ({})", outcome.source),
-        Request::Accent(hue) => format!("accent {hue} ({})", outcome.source),
-        _ => format!(
-            "{} ({}, {})",
-            outcome.state.scheme, outcome.state.polarity, outcome.source
-        ),
-    };
-    outln!(
-        "applied {what}: updated {}/{total} targets, started {reloads} {}",
-        outcome.updated.len(),
-        if reloads == 1 { "reload" } else { "reloads" },
-    );
-    for err in &outcome.failures {
-        eprintln!("plywood: {err}");
-    }
-    Ok(if outcome.failures.is_empty() {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
+        other => return Err(Error::Ipc(format!("not a theme change: {other:?}"))),
     })
 }
 
-fn pin(manifest: &Manifest) -> Result<ExitCode> {
-    let (state, changed) = engine::pin(manifest)?;
-    let path = manifest.state_path.display();
-    if changed {
+/// Absolute path. An existing relative path is canonicalized; a missing one
+/// must already be absolute, so a later pin does not depend on the cwd.
+fn wallpaper_path(path: &Path) -> Result<String> {
+    let absolute = if path.is_absolute() {
+        path.to_path_buf()
+    } else if path.exists() {
+        path.canonicalize().map_err(|source| Error::Io {
+            path: path.to_path_buf(),
+            source,
+        })?
+    } else {
+        return Err(Error::Wallpaper {
+            path: path.display().to_string(),
+            reason: "must be absolute, or an existing file",
+        });
+    };
+    let text = absolute.to_string_lossy().into_owned();
+    ThemeState::check_wallpaper(&text)?;
+    Ok(text)
+}
+
+fn manifest_path(path: Option<PathBuf>) -> PathBuf {
+    let path = path
+        .or_else(Manifest::default_path)
+        .unwrap_or_else(|| PathBuf::from("manifest.json"));
+    path.canonicalize().unwrap_or(path)
+}
+
+/// Uses the daemon when one is listening, so subscribers see the change.
+/// Otherwise runs the engine in this process.
+fn mutate(path: &Path, manifest: &Manifest, request: &Request) -> Result<ExitCode> {
+    let call = ipc::call_of(request)?;
+    match ipc::try_roundtrip(path, &call)? {
+        Some(reply) => Ok(print_apply(&reply.parse(path)?)),
+        None => {
+            let outcome = engine::apply(manifest, request)?;
+            let result = ipc::apply_result(request, &outcome, manifest.targets.len());
+            Ok(print_apply(&result))
+        }
+    }
+}
+
+fn print_apply(result: &ApplyResult) -> ExitCode {
+    let reloads = result.reloads_started;
+    outln!(
+        "applied {}: updated {}/{} targets, started {reloads} {}",
+        result.what,
+        result.updated,
+        result.total,
+        if reloads == 1 { "reload" } else { "reloads" },
+    );
+    for err in &result.failures {
+        eprintln!("plywood: {err}");
+    }
+    if result.failures.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+fn pin(path: &Path, manifest: &Manifest) -> Result<ExitCode> {
+    let result = match ipc::try_roundtrip(path, &ipc::Call::Pin)? {
+        Some(reply) => reply.parse(path)?,
+        None => {
+            let (state, changed) = engine::pin(manifest)?;
+            PinResult {
+                scheme: state.scheme,
+                path: manifest.state_path.display().to_string(),
+                changed,
+            }
+        }
+    };
+    if result.changed {
         outln!(
-            "pinned {} to {path}; rebuild to make it part of the generation",
-            state.scheme
+            "pinned {} to {}; rebuild to make it part of the generation",
+            result.scheme,
+            result.path
         );
     } else {
-        outln!("{path} already holds {}", state.scheme);
+        outln!("{} already holds {}", result.path, result.scheme);
     }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn ipc_send(manifest: &Path, request: &str) -> Result<ExitCode> {
+    let line = ipc::send_raw(manifest, request)?;
+    outln!("{line}");
+    Ok(ExitCode::SUCCESS)
+}
+
+fn subscribe(manifest: &Path) -> Result<ExitCode> {
+    ipc::each_line(manifest, |line| outln!("{line}"))?;
     Ok(ExitCode::SUCCESS)
 }
 
@@ -312,7 +373,7 @@ fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
     let current = engine::current_state(manifest)?;
     let state = &current.state;
     if json {
-        write_stdout(format_args!("{}", state.to_json()));
+        output::write_stdout(format_args!("{}", state.to_json()));
         return Ok(ExitCode::SUCCESS);
     }
     outln!("scheme:   {} ({})", state.scheme, state.name);
@@ -320,6 +381,9 @@ fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
     outln!("system:   {}", state.system.as_str());
     let accent = state.accent.unwrap_or(manifest.appearance.accent);
     outln!("accent:   {accent}");
+    if let Some(wallpaper) = &state.wallpaper {
+        outln!("wallpaper: {wallpaper}");
+    }
     if !state.fonts.is_empty() {
         let fonts: Vec<_> = state
             .fonts
@@ -420,6 +484,8 @@ mod tests {
             &["font", "set", "sansSerif", "Inter"],
             &["font", "set", "sans-serif", "Inter"],
             &["accent", "set", "purple"],
+            &["wallpaper", "set", "/tmp/wall.png"],
+            &["wallpaper", "clear"],
             &["pin"],
             &["reset"],
             &["status", "--json"],

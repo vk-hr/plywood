@@ -1,4 +1,5 @@
 use std::fs;
+use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::time::{Duration, Instant};
@@ -91,6 +92,8 @@ impl Fixture {
             .arg("--manifest")
             .arg(self.dir.join("manifest.json"))
             .args(args)
+            // A missing socket, so a daemon on this machine cannot catch the test.
+            .env("PLYWOOD_SOCKET", self.dir.join("no-daemon.sock"))
             .output()
             .expect("run plywood")
     }
@@ -108,6 +111,25 @@ impl Fixture {
     fn read(&self, path: &str) -> String {
         fs::read_to_string(self.dir.join(path)).unwrap()
     }
+}
+
+fn line_reader(reader: impl Read + Send + 'static) -> std::sync::mpsc::Receiver<String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut reader = BufReader::new(reader);
+        loop {
+            let mut line = String::new();
+            match reader.read_line(&mut line) {
+                Ok(0) | Err(_) => break,
+                Ok(_) => {
+                    if tx.send(line).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+    });
+    rx
 }
 
 fn wait_for(path: &Path) -> bool {
@@ -451,11 +473,92 @@ fn missing_repo_folder_fails_pin_and_auto_pin() {
 }
 
 #[test]
-fn daemon_and_ipc_are_stubs() {
-    let fx = Fixture::new("stubs");
-    for args in [&["daemon"][..], &["ipc", "subscribe"]] {
-        let out = fx.run(args);
-        assert!(!out.status.success());
-        assert!(String::from_utf8_lossy(&out.stderr).contains("not implemented"));
-    }
+fn wallpaper_is_stored_and_kept_across_schemes() {
+    let fx = Fixture::new("wallpaper");
+    let missing = fx.run(&["wallpaper", "set", "relative.png"]);
+    assert!(
+        !missing.status.success(),
+        "a missing relative path must fail"
+    );
+
+    let wall = fx.dir.join("wall.png");
+    fs::write(&wall, b"png").unwrap();
+    let out = fx.ok(&["wallpaper", "set", wall.to_str().unwrap()]);
+    assert!(out.contains("wallpaper"), "{out}");
+    assert!(
+        fx.read("state/preview.json")
+            .contains(&wall.display().to_string())
+    );
+
+    fx.ok(&["apply", "test-light"]);
+    assert!(
+        fx.read("state/preview.json")
+            .contains(&wall.display().to_string()),
+        "a scheme change keeps the wallpaper"
+    );
+    fx.ok(&["wallpaper", "clear"]);
+    let preview = fx.read("state/preview.json");
+    assert!(preview.contains("\"wallpaper\": null"), "{preview}");
+}
+
+#[test]
+fn daemon_applies_and_notifies() {
+    let fx = Fixture::new("daemon");
+    let socket = fx.dir.join("daemon.sock");
+    let mut daemon = Command::new(env!("CARGO_BIN_EXE_plywood"))
+        .arg("--manifest")
+        .arg(fx.dir.join("manifest.json"))
+        .arg("daemon")
+        .env("PLYWOOD_SOCKET", &socket)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("spawn daemon");
+
+    let up = wait_for(&socket);
+    assert!(up, "daemon socket did not appear");
+
+    let mut sub = Command::new(env!("CARGO_BIN_EXE_plywood"))
+        .arg("--manifest")
+        .arg(fx.dir.join("manifest.json"))
+        .args(["ipc", "subscribe"])
+        .env("PLYWOOD_SOCKET", &socket)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("spawn subscribe");
+    let lines = line_reader(sub.stdout.take().unwrap());
+    let ack = lines
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap_or_else(|_| "timed out".into());
+    assert!(ack.contains("subscribed"), "{ack}");
+
+    let out = Command::new(env!("CARGO_BIN_EXE_plywood"))
+        .arg("--manifest")
+        .arg(fx.dir.join("manifest.json"))
+        .args(["apply", "test-light"])
+        .env("PLYWOOD_SOCKET", &socket)
+        .output()
+        .expect("apply through daemon");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let event = lines
+        .recv_timeout(Duration::from_secs(5))
+        .unwrap_or_else(|_| "timed out".into());
+    assert!(event.contains("\"event\":\"changed\""), "{event}");
+    assert!(event.contains("test-light"), "{event}");
+    assert!(
+        fx.read("rendered/kitty.conf")
+            .contains("background #f9f5d7")
+    );
+
+    let _ = Command::new(env!("CARGO_BIN_EXE_plywood"))
+        .args(["ipc", "send", "{\"method\":\"shutdown\"}"])
+        .env("PLYWOOD_SOCKET", &socket)
+        .output();
+    let _ = daemon.wait();
+    let _ = sub.wait();
 }

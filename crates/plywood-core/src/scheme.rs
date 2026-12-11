@@ -168,6 +168,25 @@ impl Scheme {
         })
     }
 
+    /// A palette color. Base24 keys a Base16 scheme lacks fall back as the
+    /// tinted-theming spec maps them (`base12` to `base08`, and so on).
+    pub fn color(&self, key: &str) -> Option<Rgb> {
+        let fallback = match key {
+            "base10" | "base11" => "base00",
+            "base12" => "base08",
+            "base13" => "base0A",
+            "base14" => "base0B",
+            "base15" => "base0C",
+            "base16" => "base0D",
+            "base17" => "base0E",
+            other => other,
+        };
+        self.palette
+            .get(key)
+            .or_else(|| self.palette.get(fallback))
+            .copied()
+    }
+
     /// Parses a tinted-theming YAML scheme. `slug` names the scheme.
     pub fn from_yaml(slug: &str, yaml: &str, path: &Path) -> Result<Self> {
         #[derive(Deserialize)]

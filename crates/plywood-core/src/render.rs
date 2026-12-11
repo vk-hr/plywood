@@ -34,9 +34,22 @@ pub fn variables(scheme: &Scheme) -> BTreeMap<String, String> {
     let light = scheme.polarity == Polarity::Light;
     set("scheme-is-light-variant".into(), light.to_string());
     set("scheme-is-dark-variant".into(), (!light).to_string());
+    drop(set);
     for (key, color) in &scheme.palette {
         add_color(&mut vars, key, *color);
     }
+    // Base16 schemes have no base10..base17. Emit the spec's fallbacks so
+    // templates can use the bright ANSI slots either way.
+    for i in 0x10..0x18 {
+        let key = format!("base{i:02X}");
+        if !vars.contains_key(&format!("{key}-hex"))
+            && let Some(color) = scheme.color(&key)
+        {
+            add_color(&mut vars, &key, color);
+        }
+    }
+    let prefer = if light { "prefer-light" } else { "prefer-dark" };
+    vars.insert("color-scheme".into(), prefer.into());
     vars
 }
 
@@ -67,6 +80,9 @@ pub fn add_semantic_variables(
 ) {
     for (name, color) in semantic.variables() {
         add_color(vars, &name, color);
+    }
+    if let Some(accent) = state.accent {
+        vars.insert("gnome-accent".into(), accent.gnome_accent().into());
     }
     #[derive(serde::Serialize)]
     struct Theme<'a> {
@@ -164,6 +180,11 @@ mod tests {
         assert_eq!(vars["accent-hex"], "83a598");
         assert_eq!(vars["background-alt-hex-r"], "3c");
         assert_eq!(vars["hue-red-dec-g"], vars["base08-dec-g"]);
+        // Base16 has no bright red; the spec maps it back to base08.
+        assert_eq!(vars["base12-hex"], vars["base08-hex"]);
+        assert_eq!(vars["hue-red-bright-hex"], vars["base08-hex"]);
+        assert_eq!(vars["color-scheme"], "prefer-dark");
+        assert_eq!(vars["gnome-accent"], "blue");
         let theme: serde_json::Value = serde_json::from_str(&vars["theme-json"]).unwrap();
         assert_eq!(theme["accent"], "blue");
         assert_eq!(theme["semantic"]["foregroundMuted"], "665c54");
@@ -188,8 +209,10 @@ mod tests {
             let out = render(builtin.template, &vars)
                 .unwrap_or_else(|err| panic!("{}: {err}", builtin.name));
             let fonts = builtin.name.ends_with("-font");
-            // Color targets use base0D (gruvbox `83a598`); font targets use none.
-            assert_eq!(out.contains("83a598"), !fonts, "{}", builtin.name);
+            // gtk-scheme and gtk-accent record a word, not a palette color.
+            let word = matches!(builtin.name, "gtk-scheme" | "gtk-accent");
+            // Color targets use base0D (gruvbox `83a598`).
+            assert_eq!(out.contains("83a598"), !fonts && !word, "{}", builtin.name);
             if builtin.output.ends_with(".json") {
                 serde_json::from_str::<serde_json::Value>(&out)
                     .unwrap_or_else(|err| panic!("{}: invalid JSON: {err}", builtin.name));

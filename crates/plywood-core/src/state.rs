@@ -107,6 +107,23 @@ impl ThemeState {
         Ok(Some(state))
     }
 
+    /// A wallpaper path stored in the state: absolute, no control characters.
+    pub fn check_wallpaper(path: &str) -> Result<()> {
+        let bad = |reason| Error::Wallpaper {
+            path: path.to_string(),
+            reason,
+        };
+        if path.is_empty() || path.trim() != path || path.chars().any(char::is_control) {
+            return Err(bad(
+                "must be non-empty, without surrounding spaces or control characters",
+            ));
+        }
+        if !Path::new(path).is_absolute() {
+            return Err(bad("must be absolute"));
+        }
+        Ok(())
+    }
+
     pub fn to_json(&self) -> String {
         let mut json = serde_json::to_string_pretty(self).expect("state serializes");
         json.push('\n');

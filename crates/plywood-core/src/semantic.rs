@@ -69,6 +69,34 @@ impl Hue {
     pub fn parse(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|hue| hue.as_str() == name)
     }
+
+    /// Base24's bright ANSI slot for this hue, when the spec has one.
+    pub fn bright_key(self) -> Option<&'static str> {
+        match self {
+            Self::Red => Some("base12"),
+            Self::Yellow => Some("base13"),
+            Self::Green => Some("base14"),
+            Self::Cyan => Some("base15"),
+            Self::Blue => Some("base16"),
+            Self::Purple => Some("base17"),
+            Self::Orange | Self::Brown => None,
+        }
+    }
+
+    /// Nearest GNOME named accent (`org.gnome.desktop.interface` `accent-color`).
+    /// Brown has no match; slate is the neutral one.
+    pub fn gnome_accent(self) -> &'static str {
+        match self {
+            Self::Red => "red",
+            Self::Orange => "orange",
+            Self::Yellow => "yellow",
+            Self::Green => "green",
+            Self::Cyan => "teal",
+            Self::Blue => "blue",
+            Self::Purple => "purple",
+            Self::Brown => "slate",
+        }
+    }
 }
 
 impl fmt::Display for Hue {
@@ -139,6 +167,9 @@ pub struct Semantic {
     pub roles: BTreeMap<&'static str, Rgb>,
     #[serde(serialize_with = "hex_map")]
     pub hues: BTreeMap<&'static str, Rgb>,
+    /// Bright ANSI colors, keyed by hue name. Derived, so theme JSON omits them.
+    #[serde(skip)]
+    pub bright: BTreeMap<&'static str, Rgb>,
 }
 
 impl Semantic {
@@ -161,39 +192,40 @@ impl Semantic {
             })
             .collect();
         roles.insert("accent", hues[accent.as_str()]);
-        Self { roles, hues }
+        let bright = Hue::ALL
+            .into_iter()
+            .filter_map(|hue| {
+                hue.bright_key()
+                    .map(|key| (hue.as_str(), color(scheme, key)))
+            })
+            .collect();
+        Self {
+            roles,
+            hues,
+            bright,
+        }
     }
 
     /// `(template variable prefix, color)` for each role and hue:
-    /// `background-alt`, `accent`, `hue-red`, ...
+    /// `background-alt`, `accent`, `hue-red`, `hue-red-bright`, ...
     pub fn variables(&self) -> impl Iterator<Item = (String, Rgb)> + '_ {
         let roles = self.roles.iter().map(|(name, rgb)| (kebab(name), *rgb));
         let hues = self
             .hues
             .iter()
             .map(|(name, rgb)| (format!("hue-{name}"), *rgb));
-        roles.chain(hues)
+        let bright = self
+            .bright
+            .iter()
+            .map(|(name, rgb)| (format!("hue-{name}-bright"), *rgb));
+        roles.chain(hues).chain(bright)
     }
 }
 
-/// A palette color. A Base16 scheme lacks Base24's `base10`..`base17`; they
-/// fall back as the tinted-theming Base24 spec maps them.
+/// A palette color, with [`Scheme::color`]'s Base24 fallbacks.
 fn color(scheme: &Scheme, key: &str) -> Rgb {
-    let fallback = match key {
-        "base10" | "base11" => "base00",
-        "base12" => "base08",
-        "base13" => "base0A",
-        "base14" => "base0B",
-        "base15" => "base0C",
-        "base16" => "base0D",
-        "base17" => "base0E",
-        other => other,
-    };
     scheme
-        .palette
-        .get(key)
-        .or_else(|| scheme.palette.get(fallback))
-        .copied()
+        .color(key)
         .expect("validated palette has every Base16 key")
 }
 

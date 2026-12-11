@@ -40,6 +40,8 @@ pub enum Request {
     Font(Role, String),
     /// Use a hue for the `accent` role. Keeps the scheme.
     Accent(Hue),
+    /// Set or clear the wallpaper path. Keeps the scheme. `None` clears it.
+    Wallpaper(Option<String>),
     /// Drop the preview and apply the pinned state.
     Reset,
 }
@@ -101,7 +103,7 @@ pub fn pinned_state(manifest: &Manifest) -> Result<Current> {
     Ok(Current {
         state: ThemeState::from_scheme(
             &scheme,
-            None,
+            manifest.appearance.wallpaper.clone(),
             manifest.fonts.declared(),
             manifest.appearance.accent,
         ),
@@ -157,13 +159,22 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
             accent = *hue;
             base.to_scheme(&origin)?
         }
+        Request::Wallpaper(path) => {
+            if let Some(path) = path {
+                ThemeState::check_wallpaper(path)?;
+            }
+            base.to_scheme(&origin)?
+        }
         Request::Scheme(name) => Scheme::find(name, &manifest.scheme_dirs)?,
         // Already in that polarity: keep a scheme chosen at runtime.
         Request::SetPolarity(polarity) if base.polarity == *polarity => base.to_scheme(&origin)?,
         Request::SetPolarity(polarity) => declared(manifest, *polarity)?,
         Request::TogglePolarity => declared(manifest, base.polarity.toggle())?,
     };
-    let state = ThemeState::from_scheme(&scheme, base.wallpaper, fonts, accent);
+    let mut state = ThemeState::from_scheme(&scheme, base.wallpaper, fonts, accent);
+    if let Request::Wallpaper(path) = request {
+        state.wallpaper = path.clone();
+    }
     let targets = manifest.targets()?;
 
     // Record before rendering: a failed write must leave rendered files alone.

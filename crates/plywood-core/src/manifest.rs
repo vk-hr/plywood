@@ -115,6 +115,9 @@ pub struct Appearance {
     /// Pinned when the pinned state names no accent.
     #[serde(default)]
     pub accent: Hue,
+    /// Wallpaper path pinned with the declared appearance.
+    #[serde(default)]
+    pub wallpaper: Option<String>,
     #[serde(default)]
     pub dark: Option<String>,
     #[serde(default)]
@@ -204,6 +207,10 @@ impl Manifest {
         }
 
         manifest.semantic.validate().map_err(invalid)?;
+        if let Some(path) = &manifest.appearance.wallpaper {
+            crate::state::ThemeState::check_wallpaper(path)
+                .map_err(|err| invalid(err.to_string()))?;
+        }
 
         // Font names end up in a quoted dconf value (`gtk-font`).
         for name in manifest.fonts.choices() {
