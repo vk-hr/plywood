@@ -70,6 +70,10 @@ in
             assertion = cfg.appearance.${cfg.appearance.polarity} != null;
             message = "programs.plywood.appearance.${cfg.appearance.polarity} must name a scheme.";
           }
+          {
+            assertion = cfg.appearance.wallpaper == null || lib.hasPrefix "/" cfg.appearance.wallpaper;
+            message = "programs.plywood.appearance.wallpaper must be an absolute path.";
+          }
         ];
 
         # For system apps configured in Nix (boot loader, greeter).

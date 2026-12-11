@@ -107,6 +107,16 @@ in
           state sets another. `plywood accent set` previews others.
         '';
       };
+      wallpaper = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        default = null;
+        example = "/home/me/Pictures/wall.png";
+        description = ''
+          Wallpaper path pinned when `stateFile` is unset. `plywood wallpaper
+          set` previews another. Plywood stores the path; it does not extract
+          a palette.
+        '';
+      };
     };
 
     semantic = lib.mapAttrs remapOption semanticRoles // {

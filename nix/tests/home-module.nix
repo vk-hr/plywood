@@ -98,6 +98,22 @@ let
   ];
   # What the NixOS module sets for each user.
   submodule = evalHome [ { submoduleSupport.enable = true; } ];
+  live = evalHome [
+    {
+      programs.plywood = {
+        targets.gtk.colors.enable = true;
+        targets.qt.enable = true;
+        targets.custom.foot = {
+          output = "foot.ini";
+          template = ''
+            [colors]
+            background={{background-hex}}
+          '';
+          reload = [ "true" ];
+        };
+      };
+    }
+  ];
 
   manifest = config: config.xdg.configFile."plywood/manifest.json".source;
   activation = config: config.home.activation.plywood.data;
@@ -143,6 +159,14 @@ let
       !(builtins.tryEval plain.lib.plywood.semantic.background).success;
     "gtk follows sansSerif" =
       styled.programs.plywood.targets.gtk.enable && !plain.programs.plywood.targets.gtk.enable;
+    "gtk colors are opt-in" = !plain.programs.plywood.targets.gtk.colors.enable;
+    "qt is opt-in" = !plain.programs.plywood.targets.qt.enable;
+    "daemon starts at login" = plain.systemd.user.services ? plywood;
+    "gtk imports the rendered css" = lib.hasInfix "rendered/gtk.css" live.gtk.gtk3.extraCss;
+    "qt selects the plywood palette" =
+      live.qt.qt6ctSettings.Appearance.color_scheme_path
+      == "/home/test/.config/qt6ct/colors/plywood.conf";
+    "qt uses Fusion so the palette applies" = live.qt.style.name == "Fusion";
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) expectations);
 in
@@ -159,5 +183,8 @@ pkgs.runCommand "plywood-home-module" { } ''
   grep -q '"semantic":{"hues":{"purple":"base0F"},"roles":{"border":"base02"}}' ${manifest styled}
   $plywood --manifest ${manifest styled} target list | grep -q 'dconf write /org/gnome/desktop/interface/font-name'
   $plywood --manifest ${manifest plain} target list | grep -q 'reload: touch -h /home/test/.config/zed/themes/plywood.json'
+  $plywood --manifest ${manifest live} target list | grep -q 'foot'
+  $plywood --manifest ${manifest live} target list | grep -q 'gtk-scheme'
+  $plywood --manifest ${manifest live} target list | grep -q 'qt'
   touch $out
 ''

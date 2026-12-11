@@ -22,12 +22,33 @@ let
 
   kittyFont = cfg.targets.kitty.enable && cfg.fonts.monospace != null;
   zedTheme = "${config.xdg.configHome}/zed/themes/plywood.json";
+  gtkImport = ''@import url("${renderedDir}/gtk.css");'';
+  qtScheme = "${config.xdg.configHome}/qt6ct/colors/plywood.conf";
 
-  targets =
+  templateFile =
+    name: spec:
+    if builtins.isPath spec.template then
+      spec.template
+    else
+      pkgs.writeText "plywood-${name}.mustache" spec.template;
+
+  customTargets = lib.mapAttrsToList (name: spec: {
+    inherit name;
+    template = "${templateFile name spec}";
+    inherit (spec) output reload;
+  }) cfg.targets.custom;
+
+  builtinTargets =
     lib.optional cfg.targets.kitty.enable { name = "kitty"; }
     ++ lib.optional kittyFont { name = "kitty-font"; }
     ++ lib.optional cfg.targets.btop.enable { name = "btop"; }
     ++ lib.optional cfg.targets.gtk.enable { name = "gtk-font"; }
+    ++ lib.optionals cfg.targets.gtk.colors.enable [
+      { name = "gtk"; }
+      { name = "gtk-scheme"; }
+      { name = "gtk-accent"; }
+    ]
+    ++ lib.optional cfg.targets.qt.enable { name = "qt"; }
     ++ lib.optional cfg.targets.niri.enable { name = "niri"; }
     ++ lib.optional cfg.targets.zed.enable {
       name = "zed";
@@ -40,6 +61,8 @@ let
       ];
     }
     ++ lib.optional cfg.targets.screws.enable { name = "screws"; };
+
+  targets = builtinTargets ++ customTargets;
 
   manifest = pkgs.writeText "plywood-manifest.json" (
     builtins.toJSON (
@@ -118,6 +141,15 @@ in
       '';
     };
 
+    daemon.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Run the theme daemon at login. The CLI uses it when it is up, and
+        runs the engine itself when it is not.
+      '';
+    };
+
     stylix.enable = lib.mkOption {
       type = lib.types.bool;
       default = options ? stylix;
@@ -174,6 +206,69 @@ in
           through dconf. Needs `fonts.sansSerif`.
         '';
       };
+      gtk.colors.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Theme GTK 3 and GTK 4 colors, and set the portal color-scheme and
+          the libadwaita accent through dconf. The CSS applies when an app
+          starts. Polarity and the named accent update live.
+        '';
+      };
+      qt.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Render a qt6ct palette and select it. Qt apps pick it up when they
+          start. Turns off Stylix's Qt target, which themes Qt through Kvantum
+          instead.
+        '';
+      };
+      custom = lib.mkOption {
+        type = lib.types.attrsOf (
+          lib.types.submodule {
+            options = {
+              template = lib.mkOption {
+                type = lib.types.either lib.types.lines lib.types.path;
+                description = "Mustache template, as a string or a file.";
+              };
+              output = lib.mkOption {
+                type = lib.types.str;
+                example = "foot.ini";
+                description = "Output file, relative to `renderedDir`.";
+              };
+              reload = lib.mkOption {
+                type = lib.types.listOf lib.types.str;
+                default = [ ];
+                example = [
+                  "pkill"
+                  "-USR1"
+                  "-x"
+                  "foot"
+                ];
+                description = "Reload argv. Empty skips reload.";
+              };
+            };
+          }
+        );
+        default = { };
+        example = lib.literalExpression ''
+          {
+            foot = {
+              output = "foot.ini";
+              template = '''
+                [colors]
+                background={{background-hex}}
+                foreground={{foreground-hex}}
+              ''';
+            };
+          }
+        '';
+        description = ''
+          Extra live targets. Plywood renders each template into
+          `renderedDir`. Wire the app's include yourself.
+        '';
+      };
     };
   };
 
@@ -192,6 +287,28 @@ in
           {
             assertion = cfg.targets.gtk.enable -> cfg.fonts.sansSerif != null;
             message = "programs.plywood.targets.gtk needs programs.plywood.fonts.sansSerif.";
+          }
+          {
+            assertion = cfg.appearance.wallpaper == null || lib.hasPrefix "/" cfg.appearance.wallpaper;
+            message = "programs.plywood.appearance.wallpaper must be an absolute path.";
+          }
+          {
+            assertion = lib.all (name: builtins.match "[A-Za-z0-9][A-Za-z0-9_-]*" name != null) (
+              lib.attrNames cfg.targets.custom
+            );
+            message = "programs.plywood.targets.custom names must match [A-Za-z0-9][A-Za-z0-9_-]*.";
+          }
+          {
+            assertion = lib.all (
+              spec: spec.output != "" && !lib.hasPrefix "/" spec.output && !lib.hasInfix ".." spec.output
+            ) (lib.attrValues cfg.targets.custom);
+            message = "programs.plywood.targets.custom output must be a relative path without `..`.";
+          }
+          {
+            assertion =
+              lib.intersectLists (lib.attrNames cfg.targets.custom) (map (target: target.name) builtinTargets)
+              == [ ];
+            message = "A programs.plywood.targets.custom name collides with a built-in target.";
           }
         ];
 
@@ -214,6 +331,16 @@ in
 
         # As a NixOS module, Home Manager runs activation at boot. Standalone
         # Home Manager does not, so this service applies the theme at login.
+        systemd.user.services.plywood = lib.mkIf cfg.daemon.enable {
+          Unit.Description = "Plywood theme daemon";
+          Service = {
+            ExecStart = "${lib.getExe cfg.package} --manifest ${manifest} daemon";
+            Restart = "on-failure";
+            RestartSec = 1;
+          };
+          Install.WantedBy = [ "default.target" ];
+        };
+
         systemd.user.services.plywood-login = lib.mkIf (!config.submoduleSupport.enable) {
           Unit.Description = "Apply the theme pinned by the Home Manager generation";
           Service = {
@@ -247,12 +374,40 @@ in
           config.lib.file.mkOutOfStoreSymlink "${renderedDir}/zed.json";
       })
 
+      # Stylix owns gtk.css when its module is imported, and ignores
+      # gtk.extraCss. The `options ? stylix` check has to sit in
+      # optionalAttrs, or defining `stylix` recurses.
+      (lib.optionalAttrs (options ? stylix) (
+        lib.mkIf (cfg.targets.gtk.colors.enable && cfg.stylix.enable) {
+          stylix.targets.gtk.extraCss = gtkImport;
+        }
+      ))
+      (lib.mkIf (cfg.targets.gtk.colors.enable && !(cfg.stylix.enable && options ? stylix)) {
+        gtk.enable = lib.mkDefault true;
+        gtk.gtk3.extraCss = gtkImport;
+        gtk.gtk4.extraCss = gtkImport;
+      })
+
+      (lib.mkIf cfg.targets.qt.enable {
+        qt.enable = lib.mkDefault true;
+        qt.platformTheme.name = lib.mkDefault "qtct";
+        # Fusion uses the qt6ct palette. Kvantum, Stylix's choice, does not.
+        qt.style.name = lib.mkDefault "Fusion";
+        qt.qt6ctSettings.Appearance = {
+          custom_palette = true;
+          color_scheme_path = qtScheme;
+        };
+        xdg.configFile."qt6ct/colors/plywood.conf".source =
+          config.lib.file.mkOutOfStoreSymlink "${renderedDir}/qt6ct-colors.conf";
+      })
+
       (lib.optionalAttrs (options ? stylix) (
         lib.mkIf cfg.stylix.enable {
           stylix = resolved.stylix // {
             targets.kitty.colors.enable = lib.mkIf cfg.targets.kitty.enable false;
             targets.btop.colors.enable = lib.mkIf cfg.targets.btop.enable false;
             targets.zed.colors.enable = lib.mkIf cfg.targets.zed.enable (lib.mkDefault false);
+            targets.qt.enable = lib.mkIf cfg.targets.qt.enable false;
           };
         }
       ))
