@@ -76,7 +76,8 @@ pub const BUILTINS: &[Builtin] = &[
     Builtin {
         name: "screws",
         output: "screws.json",
-        // The theme on screen in Plywood's state schema.
+        // The theme on screen in Plywood's state schema, plus the resolved
+        // `semantic` colors.
         template: include_str!("../templates/screws.json.mustache"),
         reload: &["screws", "ctl", "theme", "reload"],
     },

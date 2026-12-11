@@ -1,4 +1,4 @@
-{{! From tinted-theming/tinted-zed templates/base16.mustache, MIT License, Copyright (c) 2024 Tinted Theming. Changed: fixed theme name and author. }}{
+{{! From tinted-theming/tinted-zed templates/base16.mustache, MIT License, Copyright (c) 2024 Tinted Theming. Changed: fixed theme name and author; hues and UI roles use Plywood's semantic colors. }}{
   "$schema": "https://zed.dev/schema/themes/v0.2.0.json",
   "name": "Plywood",
   "author": "Plywood, from Tinted Theming's tinted-zed base16 template",
@@ -9,13 +9,13 @@
       "style": {
         "border": "#{{base02-hex}}ff",
         "border.variant": "#{{base01-hex}}ff",
-        "border.focused": "#{{base0D-hex}}ff",
+        "border.focused": "#{{accent-hex}}ff",
         "border.selected": "#{{base02-hex}}ff",
         "border.transparent": "#00000000",
         "border.disabled": "#{{base03-hex}}ff",
         "elevated_surface.background": "#{{base01-hex}}ff",
         "surface.background": "#{{base01-hex}}ff",
-        "background": "#{{base00-hex}}ff",
+        "background": "#{{background-hex}}ff",
         "element.background": "#{{base01-hex}}ff",
         "element.hover": "#{{base02-hex}}ff",
         "element.active": "#{{base02-hex}}ff",
@@ -27,16 +27,16 @@
         "ghost_element.active": "#{{base02-hex}}ff",
         "ghost_element.selected": "#{{base02-hex}}ff",
         "ghost_element.disabled": "#{{base01-hex}}ff",
-        "text": "#{{base05-hex}}ff",
-        "text.muted": "#{{base04-hex}}ff",
-        "text.placeholder": "#{{base03-hex}}ff",
-        "text.disabled": "#{{base03-hex}}ff",
-        "text.accent": "#{{base0D-hex}}ff",
+        "text": "#{{foreground-hex}}ff",
+        "text.muted": "#{{foreground-alt-hex}}ff",
+        "text.placeholder": "#{{foreground-muted-hex}}ff",
+        "text.disabled": "#{{foreground-muted-hex}}ff",
+        "text.accent": "#{{accent-hex}}ff",
         "icon": "#{{base05-hex}}ff",
         "icon.muted": "#{{base04-hex}}ff",
         "icon.disabled": "#{{base03-hex}}ff",
         "icon.placeholder": "#{{base04-hex}}ff",
-        "icon.accent": "#{{base0D-hex}}ff",
+        "icon.accent": "#{{accent-hex}}ff",
         "status_bar.background": "#{{base01-hex}}ff",
         "title_bar.background": "#{{base01-hex}}ff",
         "title_bar.inactive_background": "#{{base00-hex}}ff",
@@ -44,8 +44,8 @@
         "tab_bar.background": "#{{base01-hex}}ff",
         "tab.inactive_background": "#{{base01-hex}}ff",
         "tab.active_background": "#{{base00-hex}}ff",
-        "search.match_background": "#{{base0A-hex}}66",
-        "search.active_match_background": "#{{base09-hex}}66",
+        "search.match_background": "#{{hue-yellow-hex}}66",
+        "search.active_match_background": "#{{hue-orange-hex}}66",
         "panel.background": "#{{base01-hex}}ff",
         "panel.focused_border": null,
         "pane.focused_border": null,
@@ -54,8 +54,8 @@
         "scrollbar.thumb.border": "#{{base02-hex}}ff",
         "scrollbar.track.background": "#00000000",
         "scrollbar.track.border": "#{{base01-hex}}ff",
-        "editor.foreground": "#{{base05-hex}}ff",
-        "editor.background": "#{{base00-hex}}ff",
+        "editor.foreground": "#{{foreground-hex}}ff",
+        "editor.background": "#{{background-hex}}ff",
         "editor.gutter.background": "#{{base00-hex}}ff",
         "editor.subheader.background": "#{{base01-hex}}ff",
         "editor.active_line.background": "#{{base01-hex}}80",
@@ -66,7 +66,7 @@
         "editor.invisible": "#{{base03-hex}}ff",
         "editor.wrap_guide": "#{{base02-hex}}0d",
         "editor.active_wrap_guide": "#{{base02-hex}}1a",
-        "editor.document_highlight.read_background": "#{{base0D-hex}}1a",
+        "editor.document_highlight.read_background": "#{{hue-blue-hex}}1a",
         "editor.document_highlight.write_background": "#{{base02-hex}}66",
         "terminal.background": "#{{base00-hex}}ff",
         "terminal.foreground": "#{{base05-hex}}ff",
@@ -75,95 +75,95 @@
         "terminal.ansi.black": "#{{base00-hex}}ff",
         "terminal.ansi.bright_black": "#{{base03-hex}}ff",
         "terminal.ansi.dim_black": "#{{base00-hex}}ff",
-        "terminal.ansi.red": "#{{base08-hex}}ff",
-        "terminal.ansi.bright_red": "#{{base08-hex}}ff",
-        "terminal.ansi.dim_red": "#{{base08-hex}}bf",
-        "terminal.ansi.green": "#{{base0B-hex}}ff",
-        "terminal.ansi.bright_green": "#{{base0B-hex}}ff",
-        "terminal.ansi.dim_green": "#{{base0B-hex}}bf",
-        "terminal.ansi.yellow": "#{{base0A-hex}}ff",
-        "terminal.ansi.bright_yellow": "#{{base0A-hex}}ff",
-        "terminal.ansi.dim_yellow": "#{{base0A-hex}}bf",
-        "terminal.ansi.blue": "#{{base0D-hex}}ff",
-        "terminal.ansi.bright_blue": "#{{base0D-hex}}ff",
-        "terminal.ansi.dim_blue": "#{{base0D-hex}}bf",
-        "terminal.ansi.magenta": "#{{base0E-hex}}ff",
-        "terminal.ansi.bright_magenta": "#{{base0E-hex}}ff",
-        "terminal.ansi.dim_magenta": "#{{base0E-hex}}bf",
-        "terminal.ansi.cyan": "#{{base0C-hex}}ff",
-        "terminal.ansi.bright_cyan": "#{{base0C-hex}}ff",
-        "terminal.ansi.dim_cyan": "#{{base0C-hex}}bf",
+        "terminal.ansi.red": "#{{hue-red-hex}}ff",
+        "terminal.ansi.bright_red": "#{{hue-red-hex}}ff",
+        "terminal.ansi.dim_red": "#{{hue-red-hex}}bf",
+        "terminal.ansi.green": "#{{hue-green-hex}}ff",
+        "terminal.ansi.bright_green": "#{{hue-green-hex}}ff",
+        "terminal.ansi.dim_green": "#{{hue-green-hex}}bf",
+        "terminal.ansi.yellow": "#{{hue-yellow-hex}}ff",
+        "terminal.ansi.bright_yellow": "#{{hue-yellow-hex}}ff",
+        "terminal.ansi.dim_yellow": "#{{hue-yellow-hex}}bf",
+        "terminal.ansi.blue": "#{{hue-blue-hex}}ff",
+        "terminal.ansi.bright_blue": "#{{hue-blue-hex}}ff",
+        "terminal.ansi.dim_blue": "#{{hue-blue-hex}}bf",
+        "terminal.ansi.magenta": "#{{hue-purple-hex}}ff",
+        "terminal.ansi.bright_magenta": "#{{hue-purple-hex}}ff",
+        "terminal.ansi.dim_magenta": "#{{hue-purple-hex}}bf",
+        "terminal.ansi.cyan": "#{{hue-cyan-hex}}ff",
+        "terminal.ansi.bright_cyan": "#{{hue-cyan-hex}}ff",
+        "terminal.ansi.dim_cyan": "#{{hue-cyan-hex}}bf",
         "terminal.ansi.white": "#{{base05-hex}}ff",
         "terminal.ansi.bright_white": "#{{base07-hex}}ff",
         "terminal.ansi.dim_white": "#{{base04-hex}}ff",
-        "link_text.hover": "#{{base0D-hex}}ff",
-        "version_control.added": "#{{base0B-hex}}ff",
-        "version_control.modified": "#{{base0A-hex}}ff",
-        "version_control.word_added": "#{{base0B-hex}}59",
-        "version_control.word_deleted": "#{{base08-hex}}cc",
-        "version_control.deleted": "#{{base08-hex}}ff",
-        "version_control.conflict_marker.ours": "#{{base0B-hex}}1a",
-        "version_control.conflict_marker.theirs": "#{{base0D-hex}}1a",
-        "conflict": "#{{base0A-hex}}ff",
-        "conflict.background": "#{{base0A-hex}}1a",
-        "conflict.border": "#{{base0A-hex}}80",
-        "created": "#{{base0B-hex}}ff",
-        "created.background": "#{{base0B-hex}}1a",
-        "created.border": "#{{base0B-hex}}80",
-        "deleted": "#{{base08-hex}}ff",
-        "deleted.background": "#{{base08-hex}}1a",
-        "deleted.border": "#{{base08-hex}}80",
-        "error": "#{{base08-hex}}ff",
-        "error.background": "#{{base08-hex}}1a",
-        "error.border": "#{{base08-hex}}80",
+        "link_text.hover": "#{{accent-hex}}ff",
+        "version_control.added": "#{{hue-green-hex}}ff",
+        "version_control.modified": "#{{hue-yellow-hex}}ff",
+        "version_control.word_added": "#{{hue-green-hex}}59",
+        "version_control.word_deleted": "#{{hue-red-hex}}cc",
+        "version_control.deleted": "#{{hue-red-hex}}ff",
+        "version_control.conflict_marker.ours": "#{{hue-green-hex}}1a",
+        "version_control.conflict_marker.theirs": "#{{hue-blue-hex}}1a",
+        "conflict": "#{{hue-yellow-hex}}ff",
+        "conflict.background": "#{{hue-yellow-hex}}1a",
+        "conflict.border": "#{{hue-yellow-hex}}80",
+        "created": "#{{hue-green-hex}}ff",
+        "created.background": "#{{hue-green-hex}}1a",
+        "created.border": "#{{hue-green-hex}}80",
+        "deleted": "#{{hue-red-hex}}ff",
+        "deleted.background": "#{{hue-red-hex}}1a",
+        "deleted.border": "#{{hue-red-hex}}80",
+        "error": "#{{error-hex}}ff",
+        "error.background": "#{{error-hex}}1a",
+        "error.border": "#{{error-hex}}80",
         "hidden": "#{{base03-hex}}ff",
         "hidden.background": "#{{base02-hex}}1a",
         "hidden.border": "#{{base02-hex}}ff",
-        "hint": "#{{base0C-hex}}ff",
-        "hint.background": "#{{base0C-hex}}1a",
-        "hint.border": "#{{base0C-hex}}80",
+        "hint": "#{{hue-cyan-hex}}ff",
+        "hint.background": "#{{hue-cyan-hex}}1a",
+        "hint.border": "#{{hue-cyan-hex}}80",
         "ignored": "#{{base03-hex}}ff",
         "ignored.background": "#{{base02-hex}}1a",
         "ignored.border": "#{{base02-hex}}ff",
-        "info": "#{{base0D-hex}}ff",
-        "info.background": "#{{base0D-hex}}1a",
-        "info.border": "#{{base0D-hex}}80",
-        "modified": "#{{base0A-hex}}ff",
-        "modified.background": "#{{base0A-hex}}1a",
-        "modified.border": "#{{base0A-hex}}80",
+        "info": "#{{info-hex}}ff",
+        "info.background": "#{{info-hex}}1a",
+        "info.border": "#{{info-hex}}80",
+        "modified": "#{{hue-yellow-hex}}ff",
+        "modified.background": "#{{hue-yellow-hex}}1a",
+        "modified.border": "#{{hue-yellow-hex}}80",
         "predictive": "#{{base03-hex}}ff",
         "predictive.background": "#{{base03-hex}}1a",
         "predictive.border": "#{{base03-hex}}80",
-        "renamed": "#{{base0D-hex}}ff",
-        "renamed.background": "#{{base0D-hex}}1a",
-        "renamed.border": "#{{base0D-hex}}80",
-        "success": "#{{base0B-hex}}ff",
-        "success.background": "#{{base0B-hex}}1a",
-        "success.border": "#{{base0B-hex}}80",
+        "renamed": "#{{hue-blue-hex}}ff",
+        "renamed.background": "#{{hue-blue-hex}}1a",
+        "renamed.border": "#{{hue-blue-hex}}80",
+        "success": "#{{success-hex}}ff",
+        "success.background": "#{{success-hex}}1a",
+        "success.border": "#{{success-hex}}80",
         "unreachable": "#{{base04-hex}}ff",
         "unreachable.background": "#{{base03-hex}}1a",
         "unreachable.border": "#{{base03-hex}}ff",
-        "warning": "#{{base0A-hex}}ff",
-        "warning.background": "#{{base0A-hex}}1a",
-        "warning.border": "#{{base0A-hex}}80",
+        "warning": "#{{warning-hex}}ff",
+        "warning.background": "#{{warning-hex}}1a",
+        "warning.border": "#{{warning-hex}}80",
         "players": [
-          { "cursor": "#{{base0D-hex}}ff", "background": "#{{base0D-hex}}20", "selection": "#{{base0D-hex}}30" },
-          { "cursor": "#{{base0E-hex}}ff", "background": "#{{base0E-hex}}20", "selection": "#{{base0E-hex}}30" },
-          { "cursor": "#{{base08-hex}}ff", "background": "#{{base08-hex}}20", "selection": "#{{base08-hex}}30" },
-          { "cursor": "#{{base09-hex}}ff", "background": "#{{base09-hex}}20", "selection": "#{{base09-hex}}30" },
-          { "cursor": "#{{base0A-hex}}ff", "background": "#{{base0A-hex}}20", "selection": "#{{base0A-hex}}30" },
-          { "cursor": "#{{base0B-hex}}ff", "background": "#{{base0B-hex}}20", "selection": "#{{base0B-hex}}30" },
-          { "cursor": "#{{base0C-hex}}ff", "background": "#{{base0C-hex}}20", "selection": "#{{base0C-hex}}30" },
-          { "cursor": "#{{base0F-hex}}ff", "background": "#{{base0F-hex}}20", "selection": "#{{base0F-hex}}30" }
+          { "cursor": "#{{accent-hex}}ff", "background": "#{{accent-hex}}20", "selection": "#{{accent-hex}}30" },
+          { "cursor": "#{{hue-purple-hex}}ff", "background": "#{{hue-purple-hex}}20", "selection": "#{{hue-purple-hex}}30" },
+          { "cursor": "#{{hue-red-hex}}ff", "background": "#{{hue-red-hex}}20", "selection": "#{{hue-red-hex}}30" },
+          { "cursor": "#{{hue-orange-hex}}ff", "background": "#{{hue-orange-hex}}20", "selection": "#{{hue-orange-hex}}30" },
+          { "cursor": "#{{hue-yellow-hex}}ff", "background": "#{{hue-yellow-hex}}20", "selection": "#{{hue-yellow-hex}}30" },
+          { "cursor": "#{{hue-green-hex}}ff", "background": "#{{hue-green-hex}}20", "selection": "#{{hue-green-hex}}30" },
+          { "cursor": "#{{hue-cyan-hex}}ff", "background": "#{{hue-cyan-hex}}20", "selection": "#{{hue-cyan-hex}}30" },
+          { "cursor": "#{{hue-brown-hex}}ff", "background": "#{{hue-brown-hex}}20", "selection": "#{{hue-brown-hex}}30" }
         ],
         "syntax": {
           "attribute": {
-            "color": "#{{base09-hex}}ff",
+            "color": "#{{hue-orange-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "boolean": {
-            "color": "#{{base09-hex}}ff",
+            "color": "#{{hue-orange-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
@@ -178,37 +178,37 @@
             "font_weight": null
           },
           "constant": {
-            "color": "#{{base09-hex}}ff",
+            "color": "#{{hue-orange-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "constructor": {
-            "color": "#{{base0D-hex}}ff",
+            "color": "#{{hue-blue-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "embedded": {
-            "color": "#{{base0F-hex}}ff",
+            "color": "#{{hue-brown-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "emphasis": {
-            "color": "#{{base0E-hex}}ff",
+            "color": "#{{hue-purple-hex}}ff",
             "font_style": "italic",
             "font_weight": null
           },
           "emphasis.strong": {
-            "color": "#{{base0A-hex}}ff",
+            "color": "#{{hue-yellow-hex}}ff",
             "font_style": null,
             "font_weight": 700
           },
           "enum": {
-            "color": "#{{base0C-hex}}ff",
+            "color": "#{{hue-cyan-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "function": {
-            "color": "#{{base0D-hex}}ff",
+            "color": "#{{hue-blue-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
@@ -218,32 +218,32 @@
             "font_weight": null
           },
           "keyword": {
-            "color": "#{{base0E-hex}}ff",
+            "color": "#{{hue-purple-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "label": {
-            "color": "#{{base08-hex}}ff",
+            "color": "#{{hue-red-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "link_text": {
-            "color": "#{{base08-hex}}ff",
+            "color": "#{{hue-red-hex}}ff",
             "font_style": "normal",
             "font_weight": null
           },
           "link_uri": {
-            "color": "#{{base09-hex}}ff",
+            "color": "#{{hue-orange-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "namespace": {
-            "color": "#{{base0A-hex}}ff",
+            "color": "#{{hue-yellow-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "number": {
-            "color": "#{{base09-hex}}ff",
+            "color": "#{{hue-orange-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
@@ -258,7 +258,7 @@
             "font_weight": null
           },
           "preproc": {
-            "color": "#{{base0F-hex}}ff",
+            "color": "#{{hue-brown-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
@@ -268,7 +268,7 @@
             "font_weight": null
           },
           "property": {
-            "color": "#{{base08-hex}}ff",
+            "color": "#{{hue-red-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
@@ -288,87 +288,87 @@
             "font_weight": null
           },
           "punctuation.list_marker": {
-            "color": "#{{base08-hex}}ff",
+            "color": "#{{hue-red-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "punctuation.markup": {
-            "color": "#{{base08-hex}}ff",
+            "color": "#{{hue-red-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "punctuation.special": {
-            "color": "#{{base0F-hex}}ff",
+            "color": "#{{hue-brown-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "selector": {
-            "color": "#{{base0E-hex}}ff",
+            "color": "#{{hue-purple-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "selector.pseudo": {
-            "color": "#{{base0C-hex}}ff",
+            "color": "#{{hue-cyan-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "string": {
-            "color": "#{{base0B-hex}}ff",
+            "color": "#{{hue-green-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "string.escape": {
-            "color": "#{{base0C-hex}}ff",
+            "color": "#{{hue-cyan-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "string.regex": {
-            "color": "#{{base0C-hex}}ff",
+            "color": "#{{hue-cyan-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "string.special": {
-            "color": "#{{base0C-hex}}ff",
+            "color": "#{{hue-cyan-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "string.special.symbol": {
-            "color": "#{{base0B-hex}}ff",
+            "color": "#{{hue-green-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "tag": {
-            "color": "#{{base08-hex}}ff",
+            "color": "#{{hue-red-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "text.literal": {
-            "color": "#{{base0B-hex}}ff",
+            "color": "#{{hue-green-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "title": {
-            "color": "#{{base0D-hex}}ff",
+            "color": "#{{hue-blue-hex}}ff",
             "font_style": null,
             "font_weight": 700
           },
           "type": {
-            "color": "#{{base0A-hex}}ff",
+            "color": "#{{hue-yellow-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "variable": {
-            "color": "#{{base08-hex}}ff",
+            "color": "#{{hue-red-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "variable.special": {
-            "color": "#{{base09-hex}}ff",
+            "color": "#{{hue-orange-hex}}ff",
             "font_style": null,
             "font_weight": null
           },
           "variant": {
-            "color": "#{{base0D-hex}}ff",
+            "color": "#{{hue-blue-hex}}ff",
             "font_style": null,
             "font_weight": null
           }
