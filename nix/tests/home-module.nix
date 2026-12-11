@@ -305,10 +305,20 @@ let
     "semantic colors follow the pinned palette" = styled.lib.plywood.semantic.background == "#f9f5d7";
     "semantic remaps apply" = styled.lib.plywood.semantic.border == "#d5c4a1";
     "the declared accent fills a state without one" = styled.lib.plywood.semantic.accent == "#d65d0e";
-    "semantic colors use Stylix's declared palette" = declared.lib.plywood.semantic.accent == "#83a598";
-    "Base24 remaps fall back on Stylix's palette" = declared.lib.plywood.semantic.hues.red == "#fb4934";
-    "semantic colors need a palette" =
-      !(builtins.tryEval plain.lib.plywood.semantic.background).success;
+    "declared scheme YAML supplies semantic colors" =
+      plain.lib.plywood.semantic.accent == "#83a598"
+      && plain.lib.plywood.semantic.background == "#1d2021";
+    "Base24 remaps fall back on the declared scheme" =
+      declared.lib.plywood.semantic.hues.red == "#fb4934";
+    "semantic colors need a scheme" =
+      !(builtins.tryEval
+        (evalHome [
+          {
+            programs.plywood.appearance.dark = lib.mkForce null;
+            programs.plywood.appearance.light = lib.mkForce null;
+          }
+        ]).lib.plywood.semantic.background
+      ).success;
     "gtk follows sansSerif" =
       styled.programs.plywood.targets.gtk.enable && !plain.programs.plywood.targets.gtk.enable;
     "gtk colors are opt-in" = !plain.programs.plywood.targets.gtk.colors.enable;
@@ -336,7 +346,7 @@ let
           {
             stylix.enable = true;
             stylix.enableReleaseChecks = false;
-            # Stylix's own icons, without Plywood's.
+            # Stylix's own icons. Plywood does not read them.
             stylix.icons = {
               enable = true;
               package = pkgs.papirus-icon-theme;
@@ -364,7 +374,7 @@ let
       in
       qtStyled.qt.qt6ctSettings.Fonts.fixed
       == ''"Liberation Mono,${toString qtStyled.stylix.fonts.sizes.applications}"''
-      && qtStyled.qt.qt6ctSettings.Appearance.icon_theme == "Papirus";
+      && !(qtStyled.qt.qt6ctSettings.Appearance ? icon_theme);
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) expectations);
 in

@@ -361,10 +361,10 @@ The generation pins the theme. Runtime changes are previews.
   eval time, as Stylix's own `base16Scheme` path does.
 - Semantic colors: `config.lib.plywood.semantic` holds `#rrggbb` for each
   role, `accent`, and `hues.<hue>`, from the pinned state (or, without
-  `stateFile`, Stylix's palette), with `appearance.accent` and the
-  `semantic.<role>` / `semantic.hues.<hue>` remaps. It is for apps
-  configured in Nix, which change only at rebuild. Reading it with neither
-  `stateFile` nor Stylix fails evaluation.
+  `stateFile`, the declared scheme YAML in `schemeDirs`), with
+  `appearance.accent` and the `semantic.<role>` / `semantic.hues.<hue>`
+  remaps. It is for apps configured in Nix, which change only at rebuild.
+  Reading it with neither `stateFile` nor a declared scheme fails evaluation.
 - NixOS-level Stylix: use the NixOS module below, or
   `plywood.lib.stylixFromState ./plywood/theme-state.json` (colors only).
 

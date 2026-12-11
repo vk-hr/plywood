@@ -50,6 +50,54 @@ let
   };
   paletteKeys = map (i: "base" + lib.fixedWidthString 2 "0" (lib.toHexString i)) (lib.range 0 23);
 
+  # Palette of a tinted-theming scheme YAML, as `#rrggbb`. The files are a
+  # flat `palette:` map; this is that subset, not a YAML parser.
+  schemePalette =
+    path:
+    let
+      canon = key: "base${lib.toUpper (lib.removePrefix "base" key)}";
+      entry =
+        line:
+        builtins.match ''[[:space:]]*(base[0-9A-Fa-f][0-9A-Fa-f])[[:space:]]*:[[:space:]]*['"]?#?([0-9A-Fa-f]{6})['"]?.*'' line;
+      dropUntilPalette =
+        lines:
+        if lines == [ ] then
+          throw "programs.plywood: scheme `${path}` has no palette."
+        else if lib.hasPrefix "palette:" (lib.trim (builtins.head lines)) then
+          builtins.tail lines
+        else
+          dropUntilPalette (builtins.tail lines);
+      parsed =
+        lib.foldl'
+          (
+            acc: line:
+            let
+              match = entry line;
+            in
+            if acc.stop || match == null then
+              acc
+              // lib.optionalAttrs (match == null && lib.trim line != "" && !lib.hasPrefix "#" (lib.trim line)) {
+                stop = true;
+              }
+            else
+              acc
+              // {
+                colors = acc.colors // {
+                  ${canon (builtins.elemAt match 0)} = "#${lib.toLower (builtins.elemAt match 1)}";
+                };
+              }
+          )
+          {
+            stop = false;
+            colors = { };
+          }
+          (dropUntilPalette (lib.splitString "\n" (builtins.readFile path)));
+    in
+    if parsed.colors ? base00 then
+      parsed.colors
+    else
+      throw "programs.plywood: scheme `${path}` has no palette.";
+
   remapOption =
     name: key:
     lib.mkOption {
@@ -366,19 +414,15 @@ in
       };
 
       # Semantic colors (`#rrggbb`) of the pinned state, as `plywood`
-      # renders them. Without a pinned state, `stylixColors` (Stylix's
-      # `colors.withHashtag`, or null) supplies the declared palette.
-      # Mirrors `Semantic::resolve`.
+      # renders them. Without a pinned state, the declared scheme YAML
+      # supplies the palette. Mirrors `Semantic::resolve`.
       semantic =
-        stylixColors:
         let
           palette =
             if pinned != null then
               lib.mapAttrs (_: hex: "#${hex}") pinned.palette
-            else if stylixColors != null then
-              stylixColors
             else
-              throw "programs.plywood: semantic colors need `stateFile` or the Stylix module.";
+              schemePalette (declaredScheme cfg.appearance.polarity);
           color = key: palette.${key} or palette.${base24Fallback.${key}};
           pick =
             defaults: remaps:

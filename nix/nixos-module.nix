@@ -96,9 +96,7 @@ in
         ];
 
         # For system apps configured in Nix (boot loader, greeter).
-        lib.plywood.semantic = resolved.semantic (
-          if options ? stylix then config.lib.stylix.colors.withHashtag else null
-        );
+        lib.plywood.semantic = resolved.semantic;
         lib.plywood.fonts = resolved.fonts // {
           inherit (cfg.fonts) sizes;
         };

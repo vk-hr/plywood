@@ -143,9 +143,9 @@ These are cross-target requirements rather than single application templates.
 
 ## Migration prerequisites
 
-- [ ] Resolve declared scheme YAML for Nix-level semantic colors when
+- [x] Resolve declared scheme YAML for Nix-level semantic colors when
       `stateFile` is null, without using Stylix's palette.
-- [ ] Remove target implementations' reads from `config.stylix` and
+- [x] Remove target implementations' reads from `config.stylix` and
       `config.lib.stylix`.
 - [ ] Move shared cursor, icon, font, opacity, and Flatpak settings out of the
       Stylix modules in `~/nixos`.

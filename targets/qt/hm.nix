@@ -61,19 +61,10 @@ in
           config.lib.file.mkOutOfStoreSymlink "${cfg.renderedDir}/qt6ct-colors.conf";
       }
 
-      # Disabling Stylix's Qt target also drops its font and icon lines.
-      # Copy those across so only the palette changes hands.
+      # Fonts come from `lib.plywood.fonts`. The icons target sets the icon
+      # theme. Stylix's Qt target, which themes through Kvantum, stays off.
       (lib.optionalAttrs (options ? stylix) (
-        lib.mkIf cfg.stylix.enable {
-          qt.qt6ctSettings = {
-            # The icons target sets it from Plywood's `icons` instead.
-            Appearance.icon_theme = lib.mkIf (cfg.icons == null || !cfg.targets.icons.enable) (
-              if config.stylix.polarity == "dark" then config.stylix.icons.dark else config.stylix.icons.light
-            );
-            # Fonts are set above from `lib.plywood.fonts`. Stylix is not read.
-          };
-          stylix.targets.qt.enable = false;
-        }
+        lib.mkIf cfg.stylix.enable { stylix.targets.qt.enable = false; }
       ))
     ]
   );
