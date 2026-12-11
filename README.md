@@ -25,9 +25,10 @@ base for static targets.
 ## Status
 
 Prototype. `apply`, `polarity`, `font`, `pin`, `reset`, `status`,
-`scheme list`, and `target list` work with a few test targets: `kitty`,
-`kitty-font`, `btop`, `gtk-font`, and `palette-json`. The Home Manager
-module themes kitty, btop, and the GTK UI font, and feeds Stylix. The daemon and IPC are not built yet. See
+`scheme list`, and `target list` work. Targets: kitty, btop, Zed, niri,
+Screws, the GTK UI font, and `palette-json`. The Home Manager module wires
+them and feeds Stylix; the NixOS module feeds system-level Stylix (console,
+greeter). The daemon and IPC are not built yet. See
 [`docs/concept.md`](docs/concept.md) for the design.
 
 ## Architecture
@@ -85,14 +86,43 @@ Plywood themes only the roles you declare: kitty's `font_family` for
 stay with Stylix. A pinned font sets `stylix.fonts.<role>`, so Stylix
 applies it everywhere else on the next rebuild.
 
-Kitty and btop are themed when `programs.kitty` or `programs.btop` is
-enabled. With Stylix imported, Plywood sets `stylix.base16Scheme` and
-`stylix.polarity` from the pinned theme and turns off Stylix colors for the
-apps it themes. Stylix keeps their fonts. For NixOS-level Stylix (boot
-loader, login screen), use the same file:
+Kitty, btop, and Zed are themed when their `programs.<app>` is enabled,
+and Screws when `programs.screws` is. With Stylix imported, Plywood sets
+`stylix.base16Scheme` and `stylix.polarity` from the pinned theme and turns
+off Stylix colors for the apps it themes. Stylix keeps their fonts.
+
+niri has no Home Manager wiring to hook into, so enable
+`programs.plywood.targets.niri` and add this line at the end of your niri
+config (niri 26.04 or later):
+
+```kdl
+include optional=true "~/.cache/plywood/rendered/niri.kdl"
+```
+
+### System-level Stylix (console, greeter)
+
+Import `plywood.nixosModules.default` in NixOS and declare the shared
+settings there instead. It sets NixOS-level `stylix.base16Scheme`,
+`stylix.polarity`, and `stylix.fonts` from the pinned state, so the console,
+the greeter, and other system targets follow a pin after the next rebuild.
+Remove your own definitions of those Stylix options; they would conflict.
+Home Manager users get the shared settings as defaults and only set
+`enable` and `statePath`:
 
 ```nix
-stylix = plywood.lib.stylixFromState ./plywood/theme-state.json // { enable = true; };
+# NixOS
+programs.plywood = {
+  enable = true;
+  appearance = { dark = "gruvbox-dark-hard"; light = "gruvbox-light-hard"; };
+  # stateFile = ./plywood/theme-state.json;
+  fonts.monospace = { name = "JetBrainsMono Nerd Font"; package = pkgs.nerd-fonts.jetbrains-mono; };
+};
+
+# Home Manager (still imports plywood.homeManagerModules.default)
+programs.plywood = {
+  enable = true;
+  statePath = "/home/me/nixos-config/plywood/theme-state.json";
+};
 ```
 
 ## CLI

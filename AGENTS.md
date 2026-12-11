@@ -22,9 +22,10 @@ nixpkgs `base16-schemes` package ships only the Base16 set
 work. Do not edit it unless asked.
 
 Status: prototype. `apply`, `polarity`, `font`, `pin`, `reset`, `status`,
-`scheme list`, and `target list` work with five test targets. `daemon` and
-`ipc` are stubs. The Home Manager module themes kitty, btop, and the GTK UI
-font, and feeds Stylix.
+`scheme list`, and `target list` work. Targets: kitty, kitty-font, btop,
+gtk-font, niri, zed, screws, and palette-json. `daemon` and `ipc` are stubs.
+The Home Manager module wires the targets and feeds Stylix. The NixOS
+module feeds system-level Stylix (console, greeter).
 
 ## Repo layout
 
@@ -46,9 +47,11 @@ crates/plywood/         binary `plywood`: every layer is a subcommand
 flake.nix               packages, apps, overlay, homeManagerModules, lib,
                         devShell, checks, formatter
 nix/package.nix         rustPlatform.buildRustPackage derivation
+nix/common.nix          options and pinned-theme logic shared by both modules
 nix/home-module.nix     Home Manager module `programs.plywood`
+nix/nixos-module.nix    NixOS module `programs.plywood` (system-level Stylix)
 nix/lib.nix             state file -> Stylix settings (flake output `lib`)
-nix/tests/              module eval check and its pinned-state fixture
+nix/tests/              module eval checks and their pinned-state fixture
 docs/concept.md         product concept
 ```
 
@@ -197,8 +200,12 @@ The generation pins the theme. Runtime changes are previews.
   `stateFile` (flake path, null until the first pin), `autoPin`,
   `schemeDirs` (default `${pkgs.base16-schemes}/share/themes`),
   `targets.{kitty,btop}.enable` (default: the program's own `enable`),
-  `targets.gtk.enable` (default: `fonts.sansSerif` is set), and
-  `stylix.enable` (default: whether the Stylix module is imported).
+  `targets.zed.enable` (default: `programs.zed-editor.enable`),
+  `targets.screws.enable` (default: `programs.screws.enable`),
+  `targets.niri.enable` (default: false), `targets.gtk.enable` (default:
+  `fonts.sansSerif` is set), and `stylix.enable` (default: whether the
+  Stylix module is imported). `renderedDir` is read-only, for includes and
+  other modules.
 - `fonts.{monospace,sansSerif,serif}` (`{ name, package }`, null when not
   themed), `fonts.candidates` (list of the same), and
   `fonts.sizes.applications` (default: Stylix's, else 11). All declared
@@ -222,6 +229,15 @@ The generation pins the theme. Runtime changes are previews.
 - btop: `~/.config/btop/themes/plywood.theme` links out of the store to the
   rendered file, and `color_theme = "plywood"`. btop only reads themes from
   its themes folders.
+- Zed: `~/.config/zed/themes/plywood.json` links to the rendered theme, and
+  `userSettings.theme = "Plywood"`. Zed watches its themes folder
+  (`watch_themes` in `crates/zed/src/main.rs`), which does not see changes
+  behind the link, so the reload is `touch -h` on the link.
+- niri: no wiring. The user adds `include optional=true
+  "<renderedDir>/niri.kdl"` at the end of the niri config. niri watches
+  included files.
+- Screws: `<renderedDir>/screws.json`; Screws' own module points at it. See
+  `docs/screws-migration.md` (untracked draft).
 - Stylix: sets `base16Scheme` (from the state file via `nix/lib.nix`, or the
   declared scheme's YAML path) and `polarity`, and sets
   `stylix.targets.<target>.colors.enable = false` for targets Plywood
@@ -240,8 +256,26 @@ The generation pins the theme. Runtime changes are previews.
 - When Stylix gets the declared scheme (no `stateFile`), a scheme missing
   from `schemeDirs` fails evaluation. Finding it reads `base16-schemes` at
   eval time, as Stylix's own `base16Scheme` path does.
-- NixOS-level Stylix (static targets) can use
-  `plywood.lib.stylixFromState ./plywood/theme-state.json`.
+- NixOS-level Stylix: use the NixOS module below, or
+  `plywood.lib.stylixFromState ./plywood/theme-state.json` (colors only).
+
+## NixOS module
+
+`programs.plywood` (`nix/nixos-module.nix`, flake output
+`nixosModules.default`), with the options in `nix/common.nix`:
+
+- `appearance`, `stateFile`, `schemeDirs`, and `fonts` (roles and
+  candidates), as in Home Manager, plus `stylix.enable` and
+  `homeManager.shareSettings` (default true).
+- Sets NixOS-level `stylix.base16Scheme`, `stylix.polarity`, and
+  `stylix.fonts.<role>` from the pinned state, as the Home Manager module
+  does. System targets (console, greeter, boot loader) change only at
+  rebuild; they cannot preview. Users remove their own definitions of
+  these Stylix options.
+- With Home Manager as a NixOS module, adds a shared module that sets the
+  same four options as `mkDefault` in each user's `programs.plywood`, if
+  the user imports the Home Manager module. Its check of `options` sits
+  under `config`, or the module's shape would recurse.
 
 ## Templates and targets
 
@@ -254,12 +288,18 @@ The generation pins the theme. Runtime changes are previews.
   `font-serif` (only for set roles), and `font-size-applications`.
 - Built-in default reload arguments are templates too, with the same
   variables. A `reload` from the manifest runs as written.
-- Built-in test targets: `kitty` (`kitty.conf`, no reload: kitty watches
-  its config), `kitty-font` (`kitty-font.conf`, `font_family`), `btop`
+- `state-json` holds the theme on screen in the state schema.
+- Built-in targets: `kitty` (`kitty.conf`, no reload: kitty watches its
+  config), `kitty-font` (`kitty-font.conf`, `font_family`), `btop`
   (`btop.theme`, reload `pkill -USR2 -x btop`), `gtk-font`
   (`gtk-font.txt` records the value; reload `dconf write
-  /org/gnome/desktop/interface/font-name`), and `palette-json`
-  (`palette.json`).
+  /org/gnome/desktop/interface/font-name`), `niri` (`niri.kdl`,
+  focus-ring and border colors, no reload), `zed` (`zed.json`, a theme
+  named "Plywood" from tinted-zed's base16 template, MIT; no default
+  reload), `screws` (`screws.json`, `state-json`; reload `screws ctl theme
+  reload`), and `palette-json` (`palette.json`).
+- Not yet: GTK colors (live reload needs research; GTK reads `gtk.css`
+  only at startup) and Qt (`qt6ct`).
 - Initial scope stays at the 6–8 live targets from the concept: Screws,
   Niri, GTK 3/4 + XDG portal, one terminal, one editor, Qt (`qt6ct`), and
   `btop`. Do not add static targets (SDDM, Plymouth, Firefox, GRUB).
@@ -295,7 +335,9 @@ misses them; check with `ps -o comm=` on a real system:
 | btop | `pkill -USR2 -x btop` (btop >= 1.3.1) | Omarchy, Caelestia |
 | GTK | `gsettings ... color-scheme prefer-dark/light` | Caelestia, Noctalia |
 | Qt (`qt6ct`) | none; apps pick it up on restart | Caelestia, Noctalia |
-| Niri, Foot, Neovim, Zed | not decided; research before adding | |
+| niri | none (included files are watched, niri >= 25.11) | niri docs |
+| Zed | `touch -h` the themes entry (themes folder is watched) | Zed source |
+| Foot, Neovim | not decided; research before adding | |
 
 Do not edit users' config files in place (Noctalia's `sed` approach). The
 Home Manager module wires includes once.
