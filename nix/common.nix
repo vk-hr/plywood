@@ -164,6 +164,48 @@ in
         }
       )
       // {
+        emoji = lib.mkOption {
+          type = lib.types.nullOr fontType;
+          default = null;
+          example = lib.literalExpression ''
+            { name = "Noto Color Emoji"; package = pkgs.noto-fonts-color-emoji; }
+          '';
+          description = ''
+            Emoji font for fontconfig and `stylix.fonts.emoji`. Previews do
+            not change it.
+          '';
+        };
+
+        sizes =
+          lib.mapAttrs
+            (
+              name:
+              { default, what }:
+              lib.mkOption {
+                type = lib.types.number;
+                inherit default;
+                description = "Font size in points for ${what}, as in Stylix. Previews keep it.";
+              }
+            )
+            {
+              applications = {
+                default = 12;
+                what = "applications, such as GTK's UI font";
+              };
+              terminal = {
+                default = 12;
+                what = "terminals and text editors";
+              };
+              desktop = {
+                default = 10;
+                what = "window titles, bars, and other desktop elements";
+              };
+              popups = {
+                default = 10;
+                what = "notifications, popups, and other overlays";
+              };
+            };
+
         candidates = lib.mkOption {
           type = lib.types.listOf fontType;
           default = [ ];
@@ -223,8 +265,14 @@ in
           (lib.warn "programs.plywood: the pinned ${role} font `${name}` is no longer declared or a candidate; using `${declared.name}`" declared)
           fontChoices;
     in
-    {
+    rec {
       inherit pinned declaredFonts fontChoices;
+
+      # The pinned font (`{ name, package }`) of each declared role, plus
+      # `emoji` when set. `config.lib.plywood.fonts` adds the sizes.
+      fonts =
+        lib.mapAttrs pinnedFont declaredFonts
+        // lib.optionalAttrs (cfg.fonts.emoji != null) { inherit (cfg.fonts) emoji; };
 
       # Remaps for the manifest, without unset ones.
       manifestSemantic = {
@@ -264,7 +312,12 @@ in
         polarity = if pinned == null then cfg.appearance.polarity else pinned.polarity;
         base16Scheme =
           if pinned == null then declaredScheme cfg.appearance.polarity else plywoodLib.stylixScheme pinned;
-        fonts = lib.mapAttrs pinnedFont declaredFonts;
+        fonts = fonts // {
+          inherit (cfg.fonts) sizes;
+        };
       };
+
+      # Static fontconfig defaults: the pinned fonts.
+      defaultFonts = lib.mapAttrs (_: font: [ font.name ]) fonts;
     };
 }

@@ -74,13 +74,36 @@ pub struct FontConfig {
     pub sizes: FontSizes,
 }
 
-/// Font sizes in points. Previews do not change them.
+/// Font sizes in points, as in Stylix. Previews do not change them.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FontSizes {
-    /// GTK's UI font size.
+    /// Application UI, such as GTK's font size.
     #[serde(default)]
     pub applications: Option<f64>,
+    /// Terminals and text editors.
+    #[serde(default)]
+    pub terminal: Option<f64>,
+    /// Window titles, bars, and other desktop elements.
+    #[serde(default)]
+    pub desktop: Option<f64>,
+    /// Notifications, popups, and other overlays.
+    #[serde(default)]
+    pub popups: Option<f64>,
+}
+
+impl FontSizes {
+    /// `(name, size)` for each set size.
+    pub fn iter(&self) -> impl Iterator<Item = (&'static str, f64)> {
+        [
+            ("applications", self.applications),
+            ("terminal", self.terminal),
+            ("desktop", self.desktop),
+            ("popups", self.popups),
+        ]
+        .into_iter()
+        .filter_map(|(name, size)| Some((name, size?)))
+    }
 }
 
 impl FontConfig {
@@ -212,12 +235,13 @@ impl Manifest {
                 .map_err(|err| invalid(err.to_string()))?;
         }
 
-        // Font names end up in a quoted dconf value (`gtk-font`).
+        // Font names end up in a quoted dconf value (`gtk-font`) and in
+        // fontconfig XML (`fontconfig`).
         for name in manifest.fonts.choices() {
-            let unsafe_char = |c: char| c == '\'' || c == '\\' || c.is_control();
+            let unsafe_char = |c: char| "'\\&<>".contains(c) || c.is_control();
             if name.is_empty() || name.trim() != name || name.contains(unsafe_char) {
                 return Err(invalid(format!(
-                    "font name `{name}` must be non-empty, without surrounding spaces, single quotes, backslashes, or control characters"
+                    "font name `{name}` must be non-empty, without surrounding spaces, single quotes, backslashes, `&`, `<`, `>`, or control characters"
                 )));
             }
         }
@@ -366,16 +390,26 @@ mod tests {
         };
         let manifest = load(
             r#"{ "monospace": "Mono A", "sansSerif": "Sans A",
-                 "candidates": ["Mono B", "Mono A"], "sizes": { "applications": 11 } }"#,
+                 "candidates": ["Mono B", "Mono A"],
+                 "sizes": { "applications": 11, "terminal": 12.5, "popups": 10 } }"#,
         )
         .unwrap();
         assert_eq!(manifest.fonts.choices(), ["Mono A", "Sans A", "Mono B"]);
         assert_eq!(manifest.fonts.declared().serif, None);
+        let sizes: Vec<_> = manifest.fonts.sizes.iter().collect();
+        assert_eq!(
+            sizes,
+            [("applications", 11.0), ("terminal", 12.5), ("popups", 10.0)]
+        );
         assert!(
             load(r#"{ "candidates": ["It's"] }"#)
                 .unwrap_err()
                 .contains("single quotes")
         );
+        for name in ["A & B", "A <B>"] {
+            let fonts = format!(r#"{{ "sansSerif": "{name}" }}"#);
+            assert!(load(&fonts).is_err(), "{name}");
+        }
         assert!(load(r#"{ "monospace": " " }"#).is_err());
         assert!(load(r#"{ "monospace": "Inter " }"#).is_err());
     }

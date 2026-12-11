@@ -17,6 +17,7 @@ let
   common = import ./common.nix { inherit lib pkgs; };
   resolved = common.resolve cfg;
   inherit (resolved) declaredFonts fontChoices;
+  installedFonts = fontChoices ++ lib.optional (cfg.fonts.emoji != null) cfg.fonts.emoji;
 
   renderedDir = "${config.xdg.cacheHome}/plywood/rendered";
 
@@ -47,7 +48,7 @@ let
         semantic = resolved.manifestSemantic;
         fonts = lib.mapAttrs (_: font: font.name) declaredFonts // {
           candidates = lib.unique (map (font: font.name) fontChoices);
-          sizes.applications = cfg.fonts.sizes.applications;
+          inherit (cfg.fonts) sizes;
         };
         inherit targets;
       }
@@ -96,13 +97,6 @@ in
       '';
     };
 
-    fonts.sizes.applications = lib.mkOption {
-      type = lib.types.number;
-      default = if options ? stylix then config.stylix.fonts.sizes.applications else 11;
-      defaultText = lib.literalMD "Stylix's `fonts.sizes.applications`, else 11";
-      description = "GTK UI font size in points. Previews keep it.";
-    };
-
     renderedDir = lib.mkOption {
       type = lib.types.str;
       readOnly = true;
@@ -128,8 +122,9 @@ in
       default = options ? stylix;
       defaultText = lib.literalMD "whether the Stylix module is imported";
       description = ''
-        Feed the pinned theme to Stylix (`base16Scheme`, `polarity`), and
-        turn off Stylix colors for targets Plywood themes.
+        Feed the pinned theme and fonts to Stylix (`base16Scheme`,
+        `polarity`, `fonts.<role>` with `emoji`, and `fonts.sizes`), and turn
+        off Stylix colors for targets Plywood themes.
       '';
     };
 
@@ -225,8 +220,8 @@ in
         ];
 
         # Previews can only pick installed fonts.
-        home.packages = [ cfg.package ] ++ map (font: font.package) fontChoices;
-        fonts.fontconfig.enable = lib.mkIf (fontChoices != [ ]) (lib.mkDefault true);
+        home.packages = [ cfg.package ] ++ map (font: font.package) installedFonts;
+        fonts.fontconfig.enable = lib.mkIf (installedFonts != [ ]) (lib.mkDefault true);
         xdg.configFile."plywood/manifest.json".source = manifest;
 
         # For apps configured in Nix. They follow the pinned theme, so they
@@ -234,6 +229,11 @@ in
         lib.plywood.semantic = resolved.semantic (
           if options ? stylix then config.lib.stylix.colors.withHashtag else null
         );
+        # The pinned fonts (`{ name, package }` by role, and `emoji`) and
+        # `sizes`.
+        lib.plywood.fonts = resolved.fonts // {
+          inherit (cfg.fonts) sizes;
+        };
 
         home.activation.plywood = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
           if ! run --quiet ${activate}; then

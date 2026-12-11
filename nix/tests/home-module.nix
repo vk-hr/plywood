@@ -60,6 +60,11 @@ let
             name = "DejaVu Sans";
             package = pkgs.dejavu_fonts;
           };
+          emoji = {
+            name = "Noto Color Emoji";
+            package = pkgs.noto-fonts-color-emoji;
+          };
+          sizes.terminal = 13;
           candidates = [
             {
               name = "Liberation Mono";
@@ -168,6 +173,21 @@ let
     "a dropped candidate falls back to the declared font" =
       dropped.stylix.fonts.monospace.name == "DejaVu Sans Mono";
     "candidates are installed" = lib.elem pkgs.liberation_ttf styled.home.packages;
+    "the emoji font is installed" = lib.elem pkgs.noto-fonts-color-emoji styled.home.packages;
+    "fontconfig defaults to the pinned fonts" =
+      lib.head styled.fonts.fontconfig.defaultFonts.monospace == "Liberation Mono"
+      && lib.head styled.fonts.fontconfig.defaultFonts.emoji == "Noto Color Emoji";
+    "stylix fills the families plywood leaves out" = styled.stylix.targets.fontconfig.enable;
+    "stylix gets the emoji font" = styled.stylix.fonts.emoji.name == "Noto Color Emoji";
+    "stylix gets the sizes" =
+      styled.stylix.fonts.sizes.terminal == 13 && styled.stylix.fonts.sizes.applications == 12;
+    "pinned fonts are exposed" =
+      styled.lib.plywood.fonts.monospace.package == pkgs.liberation_ttf
+      && styled.lib.plywood.fonts.sizes.terminal == 13;
+    "fontconfig links the rendered file" =
+      styled.xdg.configFile ? "fontconfig/conf.d/10-plywood-fonts.conf";
+    "no fonts declared, no rendered fontconfig" =
+      !(plain.xdg.configFile ? "fontconfig/conf.d/10-plywood-fonts.conf");
     "renderedDir is exposed" =
       plain.programs.plywood.renderedDir == "/home/test/.cache/plywood/rendered";
     "niri is opt-in" = !plain.programs.plywood.targets.niri.enable;
@@ -249,6 +269,16 @@ pkgs.runCommand "plywood-home-module" { } ''
   $plywood --manifest ${manifest live} target list | grep -q 'foot'
   $plywood --manifest ${manifest live} target list | grep -q 'gtk-scheme'
   $plywood --manifest ${manifest live} target list | grep -q 'qt'
+  # Render the styled config into a scratch home.
+  sed "s|/home/test|$TMPDIR/home|g" ${manifest styled} > styled.json
+  mkdir -p $TMPDIR/home/config/plywood
+  $plywood --manifest styled.json reset
+  fc=$TMPDIR/home/.cache/plywood/rendered/fontconfig.conf
+  ${lib.getExe' pkgs.libxml2 "xmllint"} --noout $fc
+  grep -qF '<prefer><family>Liberation Mono</family></prefer>' $fc
+  grep -qF '<family>sans-serif</family>' $fc
+  ! grep -qF '<family>serif</family>' $fc
+  grep -qF '"terminal":13' styled.json
   theme=$(grep -o '/nix/store/[^ ]*-plywood-gtk-theme' ${pkgs.writeText "flatpak-activation" flatpak.home.activation.plywoodFlatpakTheme.data})
   for css in gtk-3.0/gtk.css gtk-3.0/gtk-dark.css gtk-4.0/gtk.css gtk-4.0/gtk-dark.css; do
     tail -n1 $theme/$css | grep -qF '@import url("file:///home/test/.cache/plywood/rendered/gtk.css");'

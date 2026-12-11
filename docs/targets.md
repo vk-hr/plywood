@@ -113,13 +113,13 @@ changes directly.
 
 These are cross-target requirements rather than single application templates.
 
-- [ ] **Fonts and fontconfig**
-  - [ ] Install declared and candidate fonts without Stylix.
-  - [ ] Install system fonts needed by NixOS targets.
-  - [ ] Configure monospace, sans-serif, serif, and emoji fontconfig defaults.
-  - [ ] Include Noto Color Emoji.
-  - [ ] Preserve application, terminal, desktop, and popup font sizes.
-  - [ ] Expose resolved pinned fonts to NixOS and Home Manager integrations.
+- [x] **Fonts and fontconfig**
+  - [x] Install declared and candidate fonts without Stylix.
+  - [x] Install system fonts needed by NixOS targets.
+  - [x] Configure monospace, sans-serif, serif, and emoji fontconfig defaults.
+  - [x] Include Noto Color Emoji.
+  - [x] Preserve application, terminal, desktop, and popup font sizes.
+  - [x] Expose resolved pinned fonts to NixOS and Home Manager integrations.
 - [ ] **Cursor**
   - [ ] Bibata cursor package, name, and size.
   - [ ] GTK, X11, and niri propagation.

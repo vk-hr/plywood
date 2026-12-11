@@ -45,6 +45,19 @@ let
                 name = "DejaVu Sans Mono";
                 package = pkgs.dejavu_fonts;
               };
+              sansSerif = {
+                name = "DejaVu Sans";
+                package = pkgs.dejavu_fonts;
+              };
+              serif = {
+                name = "DejaVu Serif";
+                package = pkgs.dejavu_fonts;
+              };
+              emoji = {
+                name = "Noto Color Emoji";
+                package = pkgs.noto-fonts-color-emoji;
+              };
+              sizes.popups = 9;
               candidates = [
                 {
                   name = "Liberation Mono";
@@ -81,6 +94,18 @@ let
     "semantic colors follow the pinned palette" = config.lib.plywood.semantic.border == "#d5c4a1";
     "home manager gets the remaps" = home.programs.plywood.semantic.border == "base02";
     "home manager semantic colors agree" = home.lib.plywood.semantic == config.lib.plywood.semantic;
+    "the pinned font is installed" = lib.elem pkgs.liberation_ttf config.fonts.packages;
+    "the emoji font is installed" = lib.elem pkgs.noto-fonts-color-emoji config.fonts.packages;
+    "fontconfig defaults to the pinned font" =
+      config.fonts.fontconfig.defaultFonts.monospace == [ "Liberation Mono" ];
+    "fontconfig defaults to the emoji font" =
+      config.fonts.fontconfig.defaultFonts.emoji == [ "Noto Color Emoji" ];
+    "stylix fontconfig is off when every family is declared" = !config.stylix.targets.fontconfig.enable;
+    "stylix gets the emoji font" = config.stylix.fonts.emoji.name == "Noto Color Emoji";
+    "stylix gets the sizes" = config.stylix.fonts.sizes.popups == 9;
+    "pinned fonts are exposed" = config.lib.plywood.fonts.monospace.name == "Liberation Mono";
+    "home manager gets the sizes" = home.programs.plywood.fonts.sizes.popups == 9;
+    "home manager gets the emoji font" = home.stylix.fonts.emoji.name == "Noto Color Emoji";
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) expectations);
 in

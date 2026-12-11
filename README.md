@@ -82,9 +82,11 @@ programs.plywood.fonts = {
 ```
 
 Plywood themes only the roles you declare: kitty's `font_family` for
-`monospace`, and GTK's `font-name` (through dconf) for `sansSerif`. Sizes
-stay with Stylix. A pinned font sets `stylix.fonts.<role>`, so Stylix
-applies it everywhere else on the next rebuild.
+`monospace`, GTK's `font-name` (through dconf) for `sansSerif`, and the
+fontconfig `monospace`, `sans-serif`, and `serif` aliases, which apps read
+when they start. `fonts.emoji` and `fonts.sizes` are static. A pinned font
+sets `stylix.fonts.<role>`, so Stylix applies it everywhere else on the next
+rebuild. Declare sizes and the emoji font here too, not in `stylix.fonts`.
 
 Kitty, btop, and Zed are themed when their `programs.<app>` is enabled,
 and Screws when `programs.screws` is. With Stylix imported, Plywood sets

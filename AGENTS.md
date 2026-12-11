@@ -109,7 +109,7 @@ The socket is `$XDG_RUNTIME_DIR/plywood/daemon.sock`, or `$PLYWOOD_SOCKET`.
     "monospace": "JetBrainsMono Nerd Font",
     "sansSerif": "Inter",
     "candidates": ["JetBrainsMono Nerd Font", "Inter", "Iosevka"],
-    "sizes": { "applications": 11 }
+    "sizes": { "applications": 12, "terminal": 12, "desktop": 10, "popups": 10 }
   },
   "targets": [
     { "name": "kitty" },
@@ -139,9 +139,10 @@ The socket is `$XDG_RUNTIME_DIR/plywood/daemon.sock`, or `$PLYWOOD_SOCKET`.
 - `fonts` declares a font per role. Only declared roles are themed, and
   `font set` refuses other roles. `candidates` lists installed fonts a
   preview may pick; declared fonts count too. Font names must not have
-  surrounding spaces, single quotes, backslashes, or control characters
-  (`gtk-font` quotes them for dconf). `sizes.applications` is GTK's UI
-  font size; previews keep it.
+  surrounding spaces, single quotes, backslashes, `&`, `<`, `>`, or control
+  characters (`gtk-font` quotes them for dconf, `fontconfig` writes XML).
+  `sizes` (`applications`, `terminal`, `desktop`, `popups`, as in Stylix)
+  are template variables; previews keep them.
 - `renderedDir` defaults to `$XDG_CACHE_HOME/plywood/rendered`.
 - A target `name` selects a built-in unless `template` is set. `output` is
   relative to `renderedDir` and must not contain `..`. Omit `reload` for the
@@ -247,9 +248,24 @@ The generation pins the theme. Runtime changes are previews.
   `stylix.enable` (default: whether the Stylix module is imported).
   `renderedDir` is read-only, for includes and other modules.
 - `fonts.{monospace,sansSerif,serif}` (`{ name, package }`, null when not
-  themed), `fonts.candidates` (list of the same), and
-  `fonts.sizes.applications` (default: Stylix's, else 11). All declared
-  fonts and candidates are installed, with `fonts.fontconfig.enable`.
+  themed), `fonts.emoji` (the same; static, not in the state),
+  `fonts.candidates` (list of the same), and
+  `fonts.sizes.{applications,terminal,desktop,popups}` (default 12, 12,
+  10, 10, as in Stylix). All declared fonts, candidates, and the emoji
+  font are installed, with `fonts.fontconfig.enable`.
+- `config.lib.plywood.fonts` holds the pinned `{ name, package }` of each
+  declared role, `emoji` when set, and `sizes`, for apps configured in Nix.
+- Fontconfig (`targets.fontconfig.enable`, default true, both modules):
+  `fonts.fontconfig.defaultFonts` gets the pinned fonts and the emoji font.
+  The NixOS side also adds them to `fonts.packages`. In Home Manager, a
+  `fontconfig` target renders aliases for the declared roles (its
+  template is built in Nix, since font variables exist only for declared
+  roles), linked as `~/.config/fontconfig/conf.d/10-plywood-fonts.conf`.
+  Fontconfig reads user files (`50-user.conf`) before the `52-*` defaults,
+  and the first preferred family wins, so apps that start after a `font
+  set` preview get the font on screen. It turns off Stylix's fontconfig
+  target only when all three roles and `emoji` are declared, so Stylix's
+  defaults (such as Noto Color Emoji) fill any family left out.
 - Writes the manifest with explicit `renderedDir` and `previewPath`, so
   activation does not depend on XDG variables.
 - Activation runs after `linkGeneration` with the store manifest path. It is
@@ -299,10 +315,11 @@ The generation pins the theme. Runtime changes are previews.
   `optionalAttrs (options ? stylix)`, so the module works without Stylix.
 - Stylix fonts: for each declared role, `stylix.fonts.<role>` gets the
   pinned font with its package, looked up among the declared fonts and
-  candidates. A pinned font missing from both falls back to the declared
+  candidates. `stylix.fonts.emoji` gets `fonts.emoji` when set, and
+  `stylix.fonts.sizes` gets `fonts.sizes`. A pinned font missing from both falls back to the declared
   font with an evaluation warning, as in plywood-core. These are
-  normal-priority definitions, so users declare fonts in
-  `programs.plywood.fonts`, not in Home Manager's `stylix.fonts`.
+  normal-priority definitions, so users declare fonts and sizes in
+  `programs.plywood.fonts`, not in `stylix.fonts`.
   NixOS-level Stylix fonts (`followSystem`) are defaults and yield.
   `lib.stylixFromState` does not carry fonts, since a state has no
   packages.
@@ -323,14 +340,16 @@ The generation pins the theme. Runtime changes are previews.
 `programs.plywood` (`nix/nixos-module.nix`, flake output
 `nixosModules.default`), with the options in `nix/common.nix`:
 
-- `appearance` (with `accent`), `stateFile`, `schemeDirs`, `fonts` (roles
-  and candidates), and `semantic`, as in Home Manager, plus `stylix.enable`
-  and `homeManager.shareSettings` (default true).
-- Exposes `config.lib.plywood.semantic`, as in Home Manager, for system
-  apps configured in Nix (boot loader, greeter).
+- `appearance` (with `accent`), `stateFile`, `schemeDirs`, `fonts` (roles,
+  emoji, sizes, and candidates), and `semantic`, as in Home Manager, plus
+  `stylix.enable`, `targets.fontconfig.enable`, and
+  `homeManager.shareSettings` (default true).
+- Exposes `config.lib.plywood.semantic` and `config.lib.plywood.fonts`, as
+  in Home Manager, for system apps configured in Nix (boot loader,
+  greeter).
 - Sets NixOS-level `stylix.base16Scheme`, `stylix.polarity`, and
-  `stylix.fonts.<role>` from the pinned state, as the Home Manager module
-  does. System targets (console, greeter, boot loader) change only at
+  `stylix.fonts` (roles, emoji, sizes) from the pinned state, as the Home
+  Manager module does. System targets (console, greeter, boot loader) change only at
   rebuild; they cannot preview. Users remove their own definitions of
   these Stylix options.
 - With Home Manager as a NixOS module, adds a shared module that sets the
@@ -347,7 +366,8 @@ The generation pins the theme. Runtime changes are previews.
   `scheme-is-light-variant`. Only `{{var}}`, `{{{var}}}`, and comments work.
   Sections fail with an error, as do unknown variables.
 - Plywood adds font variables: `font-monospace`, `font-sans-serif`,
-  `font-serif` (only for set roles), and `font-size-applications`.
+  `font-serif` (only for set roles), and `font-size-applications`,
+  `font-size-terminal`, `font-size-desktop`, and `font-size-popups`.
 - Plywood adds semantic colors, with the same `-hex`, `-hex-r`, `-rgb-r`,
   and `-dec-r` variants as palette keys: roles in kebab case
   (`background`, `background-alt`, `selection`, `border`, `foreground`,

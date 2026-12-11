@@ -7,7 +7,8 @@
 //! Sections are not supported yet. Unknown variables are errors.
 //!
 //! Font variables (`font-monospace`, `font-sans-serif`, `font-serif`,
-//! `font-size-applications`) are Plywood's own. They exist only when set, so
+//! `font-size-applications`, `-terminal`, `-desktop`, `-popups`) are
+//! Plywood's own. They exist only when set, so
 //! a template that needs an undeclared font fails with a clear error. So are
 //! the semantic colors (`accent-hex`, `background-alt-hex`, `hue-red-hex`,
 //! with the same channel variants as palette keys), `state-json` (the theme
@@ -102,8 +103,8 @@ pub fn add_font_variables(vars: &mut BTreeMap<String, String>, fonts: &Fonts, si
     for (role, name) in fonts.iter() {
         vars.insert(role.variable().into(), name.into());
     }
-    if let Some(size) = sizes.applications {
-        vars.insert("font-size-applications".into(), size.to_string());
+    for (name, size) in sizes.iter() {
+        vars.insert(format!("font-size-{name}"), size.to_string());
     }
 }
 
@@ -156,6 +157,8 @@ mod tests {
         };
         let sizes = FontSizes {
             applications: Some(11.5),
+            terminal: Some(12.0),
+            ..FontSizes::default()
         };
         add_font_variables(&mut vars, &fonts, &sizes);
         let state = ThemeState::from_scheme(&scheme, None, fonts, Hue::Blue);
@@ -176,6 +179,8 @@ mod tests {
         assert_eq!(vars["base0A-hex-g"], "bd");
         assert_eq!(vars["font-sans-serif"], "Inter");
         assert_eq!(vars["font-size-applications"], "11.5");
+        assert_eq!(vars["font-size-terminal"], "12");
+        assert!(!vars.contains_key("font-size-popups"));
         assert!(!vars.contains_key("font-serif"));
         assert_eq!(vars["accent-hex"], "83a598");
         assert_eq!(vars["background-alt-hex-r"], "3c");

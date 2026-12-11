@@ -28,7 +28,19 @@ let
           appearance = lib.mapAttrs (_: lib.mkDefault) cfg.appearance;
           stateFile = lib.mkDefault cfg.stateFile;
           schemeDirs = lib.mkDefault cfg.schemeDirs;
-          fonts = lib.mapAttrs (_: lib.mkDefault) (lib.getAttrs (common.roles ++ [ "candidates" ]) cfg.fonts);
+          fonts =
+            lib.mapAttrs (_: lib.mkDefault) (
+              lib.getAttrs (
+                common.roles
+                ++ [
+                  "emoji"
+                  "candidates"
+                ]
+              ) cfg.fonts
+            )
+            // {
+              sizes = lib.mapAttrs (_: lib.mkDefault) cfg.fonts.sizes;
+            };
           semantic = lib.mapAttrs (
             name: value: if name == "hues" then lib.mapAttrs (_: lib.mkDefault) value else lib.mkDefault value
           ) cfg.semantic;
@@ -47,9 +59,9 @@ in
       default = options ? stylix;
       defaultText = lib.literalMD "whether the Stylix module is imported";
       description = ''
-        Set `stylix.base16Scheme`, `stylix.polarity`, and
-        `stylix.fonts.<role>` from the pinned state. Remove your own
-        definitions of these; they would conflict.
+        Set `stylix.base16Scheme`, `stylix.polarity`, `stylix.fonts.<role>`
+        (with `emoji`), and `stylix.fonts.sizes` from the pinned state and
+        `fonts`. Remove your own definitions of these; they would conflict.
       '';
     };
 
@@ -82,6 +94,9 @@ in
         lib.plywood.semantic = resolved.semantic (
           if options ? stylix then config.lib.stylix.colors.withHashtag else null
         );
+        lib.plywood.fonts = resolved.fonts // {
+          inherit (cfg.fonts) sizes;
+        };
       }
 
       (lib.optionalAttrs (options ? stylix) (lib.mkIf cfg.stylix.enable { stylix = resolved.stylix; }))
