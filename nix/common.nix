@@ -78,6 +78,15 @@ in
   inherit roles;
 
   options = {
+    # Manifest contributions from the modules under targets/. Not public API.
+    internal.targets = lib.mkOption {
+      type = lib.types.listOf lib.types.attrs;
+      default = [ ];
+      internal = true;
+      visible = false;
+      description = "Target specifications contributed by built-in target modules.";
+    };
+
     appearance = {
       polarity = lib.mkOption {
         type = lib.types.enum [

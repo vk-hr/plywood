@@ -71,6 +71,7 @@ let
     }
   ];
   autoPin = evalHome [ { programs.plywood.autoPin = true; } ];
+  disabled = evalHome [ { programs.plywood.enable = lib.mkForce false; } ];
   # No state file: Stylix gets the declared scheme and supplies the palette.
   declared = evalHome [
     stylix.homeModules.stylix
@@ -124,6 +125,9 @@ let
     "btop uses the plywood theme" = plain.programs.btop.settings.color_theme == "plywood";
     "activation resets" = lib.hasInfix " reset; then" (activation plain);
     "autoPin activation applies" = lib.hasInfix " apply; then" (activation autoPin);
+    "disabled plywood adds no kitty include" =
+      !lib.hasInfix "plywood/rendered" disabled.programs.kitty.extraConfig;
+    "disabled plywood emits no manifest" = !(disabled.xdg.configFile ? "plywood/manifest.json");
     "standalone applies at login" = plain.systemd.user.services ? plywood-login;
     "NixOS module skips the login service" = !(submodule.systemd.user.services ? plywood-login);
     "stylix is off without its module" = !plain.programs.plywood.stylix.enable;

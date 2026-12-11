@@ -40,15 +40,18 @@ crates/plywood-core/    library: domain model and engine
   src/semantic.rs       semantic colors: roles, hues, accent, remaps
   src/engine.rs         apply pipeline (scheme -> state -> render -> reload), pin
   src/render.rs         Mustache variable subset, tinted-theming variables
-  src/target.rs         built-in targets and target resolution
+  src/target.rs         built-in runtime target registry and target resolution
   src/reload.rs         non-blocking reload commands
   src/daemon.rs         Unix-socket state owner and subscriber fanout
   src/ipc.rs            newline-delimited JSON client protocol
-  templates/            built-in target templates
 crates/plywood/         binary `plywood`: every layer is a subcommand
+targets/                per-app Nix wiring and Mustache templates
+  <name>/hm.nix         Home Manager options, manifest entries, and app wiring
+  <name>/nixos.nix      optional NixOS wiring; imported when present
 flake.nix               packages, apps, overlay, homeManagerModules, lib,
                         devShell, checks, formatter
 nix/package.nix         rustPlatform.buildRustPackage derivation
+nix/autoload.nix        imports targets/<name>/{hm,nixos}.nix
 nix/common.nix          options and pinned-theme logic shared by both modules
 nix/home-module.nix     Home Manager module `programs.plywood`
 nix/nixos-module.nix    NixOS module `programs.plywood` (system-level Stylix)

@@ -37,6 +37,8 @@ let
     };
 in
 {
+  imports = import ./autoload.nix { inherit lib; } "nixos";
+
   options.programs.plywood = common.options // {
     enable = lib.mkEnableOption "Plywood's pinned theme for NixOS-level Stylix";
 

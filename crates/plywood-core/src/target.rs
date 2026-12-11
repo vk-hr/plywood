@@ -22,7 +22,7 @@ pub const BUILTINS: &[Builtin] = &[
     Builtin {
         name: "kitty",
         output: "kitty.conf",
-        template: include_str!("../templates/kitty.conf.mustache"),
+        template: include_str!("../../../targets/kitty/kitty.conf.mustache"),
         // kitty >= 0.47.1 reloads its config and included files when they
         // change (`auto_reload_config`). A signal would also miss on NixOS,
         // where the process is named `.kitty-wrapped`.
@@ -31,20 +31,20 @@ pub const BUILTINS: &[Builtin] = &[
     Builtin {
         name: "kitty-font",
         output: "kitty-font.conf",
-        template: include_str!("../templates/kitty-font.conf.mustache"),
+        template: include_str!("../../../targets/kitty/kitty-font.conf.mustache"),
         reload: &[],
     },
     Builtin {
         name: "btop",
         output: "btop.theme",
-        template: include_str!("../templates/btop.theme.mustache"),
+        template: include_str!("../../../targets/btop/btop.theme.mustache"),
         // btop >= 1.3.1 reloads config and theme on SIGUSR2.
         reload: &["pkill", "-USR2", "-x", "btop"],
     },
     Builtin {
         name: "gtk",
         output: "gtk.css",
-        template: include_str!("../templates/gtk.css.mustache"),
+        template: include_str!("../../../targets/gtk/gtk.css.mustache"),
         // GTK 3 and GTK 4 read `gtk.css` at startup. GTK 4.22 can be forced
         // to re-read it by pulsing an a11y setting; that flickers the
         // setting, so Plywood does not. Polarity and the named accent are
@@ -54,7 +54,7 @@ pub const BUILTINS: &[Builtin] = &[
     Builtin {
         name: "gtk-scheme",
         output: "gtk-scheme.txt",
-        template: include_str!("../templates/gtk-scheme.txt.mustache"),
+        template: include_str!("../../../targets/gtk/gtk-scheme.txt.mustache"),
         // xdg-desktop-portal-gtk reads this key and serves it as
         // `org.freedesktop.appearance` `color-scheme`. `dconf` talks to
         // dconf-service; `gsettings` can write to memory and change nothing.
@@ -68,7 +68,7 @@ pub const BUILTINS: &[Builtin] = &[
     Builtin {
         name: "gtk-accent",
         output: "gtk-accent.txt",
-        template: include_str!("../templates/gtk-accent.txt.mustache"),
+        template: include_str!("../../../targets/gtk/gtk-accent.txt.mustache"),
         // libadwaita snaps this to a named accent and updates live.
         reload: &[
             "dconf",
@@ -80,7 +80,7 @@ pub const BUILTINS: &[Builtin] = &[
     Builtin {
         name: "qt",
         output: "qt6ct-colors.conf",
-        template: include_str!("../templates/qt6ct.conf.mustache"),
+        template: include_str!("../../../targets/qt/qt6ct.conf.mustache"),
         // qt6ct reads the palette when an app starts. It watches its config
         // directory for files appearing, not the contents of a scheme file,
         // so a running app keeps the palette it started with.
@@ -91,7 +91,7 @@ pub const BUILTINS: &[Builtin] = &[
         output: "gtk-font.txt",
         // The output records the value written to dconf, so an unchanged
         // font skips the write.
-        template: include_str!("../templates/gtk-font.txt.mustache"),
+        template: include_str!("../../../targets/gtk/gtk-font.txt.mustache"),
         // GTK reads `font-name` through dconf, as Home Manager's `gtk.font`
         // sets it. `dconf` talks to dconf-service directly; `gsettings`
         // silently writes to memory without the dconf GIO module.
@@ -105,14 +105,14 @@ pub const BUILTINS: &[Builtin] = &[
     Builtin {
         name: "niri",
         output: "niri.kdl",
-        template: include_str!("../templates/niri.kdl.mustache"),
+        template: include_str!("../../../targets/niri/niri.kdl.mustache"),
         // niri >= 25.11 watches included files and reloads on change.
         reload: &[],
     },
     Builtin {
         name: "zed",
         output: "zed.json",
-        template: include_str!("../templates/zed.json.mustache"),
+        template: include_str!("../../../targets/zed/zed.json.mustache"),
         // Zed reloads a theme when its entry in `~/.config/zed/themes`
         // changes. Plywood's file lives elsewhere, so the Home Manager
         // module sets a reload that touches that entry.
@@ -123,13 +123,13 @@ pub const BUILTINS: &[Builtin] = &[
         output: "screws.json",
         // The theme on screen in Plywood's state schema, plus the resolved
         // `semantic` colors.
-        template: include_str!("../templates/screws.json.mustache"),
+        template: include_str!("../../../targets/screws/screws.json.mustache"),
         reload: &["screws", "ctl", "theme", "reload"],
     },
     Builtin {
         name: "palette-json",
         output: "palette.json",
-        template: include_str!("../templates/palette.json.mustache"),
+        template: include_str!("../../../targets/palette-json/palette.json.mustache"),
         reload: &[],
     },
 ];
