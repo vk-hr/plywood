@@ -247,6 +247,29 @@ let
     "zed theme links out of the store" = plain.xdg.configFile."zed/themes/plywood.json".source != null;
     "stylix zed colors are off" = !styled.stylix.targets.zed.colors.enable;
     "kitty gets the terminal font size" = plain.programs.kitty.settings.font_size == "12";
+    "terminal targets stay off until the program is on" =
+      !plain.programs.plywood.targets.bat.enable && !plain.programs.plywood.targets.yazi.enable;
+    "bat, fzf, nushell, and yazi join the manifest" =
+      let
+        terminal = evalHome [
+          {
+            programs.bat.enable = true;
+            programs.fzf.enable = true;
+            programs.nushell.enable = true;
+            programs.nushell.loadSessionVariables = false;
+            programs.yazi.enable = true;
+            programs.yazi.shellWrapperName = "yy";
+          }
+        ];
+        names = map (target: target.name) terminal.programs.plywood.internal.targets;
+      in
+      lib.all (name: lib.elem name names) [
+        "bat"
+        "fzf"
+        "nushell"
+        "yazi"
+      ]
+      && terminal.programs.yazi.theme.indicator.current.bg == "#{{selection-hex}}";
     "zed gets the font sizes" =
       plain.programs.zed-editor.userSettings.buffer_font_size == 16.0
       && plain.programs.zed-editor.userSettings.ui_font_size == 16.0;

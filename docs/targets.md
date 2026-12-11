@@ -23,15 +23,15 @@ do not need runtime previews.
   - [x] Terminal font size without Stylix.
   - [x] Terminal opacity, or an explicitly owned static equivalent.
 - [x] **btop** — palette, mutable theme link, and `SIGUSR2` reload.
-- [ ] **Nushell** — shell and user-interface colors.
-- [ ] **Starship** — prompt palette.
-- [ ] **GitUI** — `theme.ron` palette and theme selection.
-- [ ] **Yazi** — full theme, including the custom indicator colors from
+- [x] **Nushell** — shell and user-interface colors.
+- [x] **Starship** — prompt palette.
+- [x] **GitUI** — `theme.ron` palette and theme selection.
+- [x] **Yazi** — full theme, including the custom indicator colors from
       `~/nixos`.
-- [ ] **LazyDocker** — active and inactive border colors.
-- [ ] **bat** — Base16/Base24 theme generation and selection.
-- [ ] **fzf** — color configuration for the supported shell integrations.
-- [ ] **OpenCode** — an OpenCode 2 theme, theme selection, and a verified
+- [x] **LazyDocker** — active and inactive border colors.
+- [x] **bat** — Base16/Base24 theme generation and selection.
+- [x] **fzf** — color configuration for the supported shell integrations.
+- [x] **OpenCode** — an OpenCode 2 theme, theme selection, and a verified
       runtime update path. The existing Stylix OpenCode 1 `tui.theme` integration
       is not sufficient.
 

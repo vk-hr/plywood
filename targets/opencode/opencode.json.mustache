@@ -1,0 +1,414 @@
+{
+  "$schema": "https://opencode.ai/theme.json",
+  "base": {
+    "categorical": [
+      "accent",
+      "purple",
+      "green",
+      "orange",
+      "red"
+    ],
+    "text": {
+      "base": "#{{foreground-hex}}",
+      "muted": "#{{foreground-alt-hex}}",
+      "faint": "#{{foreground-muted-hex}}",
+      "action": {
+        "primary": {
+          "base": "$text.base",
+          "$disabled": "$text.faint",
+          "$focused": "#{{foreground-on-accent-hex}}",
+          "$selected": "#{{accent-hex}}"
+        },
+        "secondary": {
+          "base": "$text.muted",
+          "$hovered": "$text.base"
+        },
+        "destructive": {
+          "base": "#{{foreground-on-accent-hex}}",
+          "$disabled": "$text.faint"
+        }
+      },
+      "formfield": {
+        "base": "$text.base",
+        "$hovered": "#{{accent-hex}}",
+        "$focused": "#{{accent-hex}}",
+        "$pressed": "#{{accent-hex}}",
+        "$disabled": "$text.faint",
+        "$selected": "#{{accent-hex}}"
+      },
+      "feedback": {
+        "error": {
+          "base": "#{{error-hex}}"
+        },
+        "warning": {
+          "base": "#{{warning-hex}}"
+        },
+        "success": {
+          "base": "#{{success-hex}}"
+        },
+        "info": {
+          "base": "#{{info-hex}}"
+        }
+      }
+    },
+    "background": {
+      "base": "#{{background-hex}}",
+      "selection": "#{{selection-hex}}",
+      "raised": {
+        "base": "#{{background-alt-hex}}",
+        "high": "#{{selection-hex}}",
+        "max": "#{{base03-hex}}"
+      },
+      "action": {
+        "primary": {
+          "base": "transparent",
+          "$hovered": "#{{background-alt-hex}}",
+          "$focused": "#{{accent-hex}}",
+          "$selected": "transparent"
+        },
+        "secondary": {
+          "base": "transparent"
+        },
+        "destructive": {
+          "base": "#{{error-hex}}"
+        }
+      },
+      "formfield": {
+        "base": "$background.base"
+      },
+      "feedback": {
+        "error": {
+          "base": "$background.base"
+        },
+        "warning": {
+          "base": "$background.base"
+        },
+        "success": {
+          "base": "$background.base"
+        },
+        "info": {
+          "base": "$background.base"
+        }
+      }
+    },
+    "border": {
+      "base": "#{{border-hex}}"
+    },
+    "scrollbar": {
+      "base": "#{{base03-hex}}"
+    },
+    "diff": {
+      "text": {
+        "added": "#{{hue-green-hex}}",
+        "removed": "#{{hue-red-hex}}",
+        "context": "#{{foreground-alt-hex}}",
+        "hunkHeader": "#{{foreground-alt-hex}}"
+      },
+      "background": {
+        "added": "#{{background-alt-hex}}",
+        "removed": "#{{background-alt-hex}}",
+        "context": "#{{background-alt-hex}}"
+      },
+      "highlight": {
+        "added": "#{{hue-green-hex}}",
+        "removed": "#{{hue-red-hex}}"
+      },
+      "lineNumber": {
+        "text": "#{{foreground-muted-hex}}",
+        "background": {
+          "added": "#{{background-alt-hex}}",
+          "removed": "#{{background-alt-hex}}"
+        }
+      }
+    },
+    "syntax": {
+      "comment": "#{{foreground-muted-hex}}",
+      "keyword": "#{{hue-purple-hex}}",
+      "function": "#{{hue-blue-hex}}",
+      "variable": "#{{hue-red-hex}}",
+      "string": "#{{hue-green-hex}}",
+      "number": "#{{hue-orange-hex}}",
+      "type": "#{{hue-yellow-hex}}",
+      "operator": "#{{hue-cyan-hex}}",
+      "punctuation": "#{{foreground-hex}}"
+    },
+    "markdown": {
+      "text": "#{{foreground-hex}}",
+      "heading": "#{{accent-hex}}",
+      "link": "#{{hue-blue-hex}}",
+      "linkText": "#{{hue-cyan-hex}}",
+      "code": "#{{hue-green-hex}}",
+      "blockQuote": "#{{hue-yellow-hex}}",
+      "emphasis": "#{{hue-yellow-hex}}",
+      "strong": "#{{hue-orange-hex}}",
+      "horizontalRule": "#{{foreground-muted-hex}}",
+      "listItem": "#{{hue-blue-hex}}",
+      "listEnumeration": "#{{hue-cyan-hex}}",
+      "image": "#{{hue-blue-hex}}",
+      "imageText": "#{{hue-cyan-hex}}",
+      "codeBlock": "#{{foreground-hex}}"
+    },
+    "@dialog": {
+      "background": {
+        "base": "$background.raised.base",
+        "action": {
+          "primary": {
+            "$hovered": "$background.raised.high"
+          }
+        }
+      }
+    }
+  },
+  "light": {
+    "hue": {
+      "gray": {
+        "100": "#{{base07-hex}}",
+        "200": "#{{base06-hex}}",
+        "300": "#{{base05-hex}}",
+        "400": "#{{base04-hex}}",
+        "500": "#{{base03-hex}}",
+        "600": "#{{base02-hex}}",
+        "700": "#{{base01-hex}}",
+        "800": "#{{base00-hex}}",
+        "900": "#{{base00-hex}}"
+      },
+      "red": {
+        "100": "#{{hue-red-hex}}",
+        "200": "#{{hue-red-hex}}",
+        "300": "#{{hue-red-hex}}",
+        "400": "#{{hue-red-hex}}",
+        "500": "#{{hue-red-hex}}",
+        "600": "#{{hue-red-hex}}",
+        "700": "#{{hue-red-hex}}",
+        "800": "#{{hue-red-hex}}",
+        "900": "#{{hue-red-hex}}"
+      },
+      "orange": {
+        "100": "#{{hue-orange-hex}}",
+        "200": "#{{hue-orange-hex}}",
+        "300": "#{{hue-orange-hex}}",
+        "400": "#{{hue-orange-hex}}",
+        "500": "#{{hue-orange-hex}}",
+        "600": "#{{hue-orange-hex}}",
+        "700": "#{{hue-orange-hex}}",
+        "800": "#{{hue-orange-hex}}",
+        "900": "#{{hue-orange-hex}}"
+      },
+      "yellow": {
+        "100": "#{{hue-yellow-hex}}",
+        "200": "#{{hue-yellow-hex}}",
+        "300": "#{{hue-yellow-hex}}",
+        "400": "#{{hue-yellow-hex}}",
+        "500": "#{{hue-yellow-hex}}",
+        "600": "#{{hue-yellow-hex}}",
+        "700": "#{{hue-yellow-hex}}",
+        "800": "#{{hue-yellow-hex}}",
+        "900": "#{{hue-yellow-hex}}"
+      },
+      "green": {
+        "100": "#{{hue-green-hex}}",
+        "200": "#{{hue-green-hex}}",
+        "300": "#{{hue-green-hex}}",
+        "400": "#{{hue-green-hex}}",
+        "500": "#{{hue-green-hex}}",
+        "600": "#{{hue-green-hex}}",
+        "700": "#{{hue-green-hex}}",
+        "800": "#{{hue-green-hex}}",
+        "900": "#{{hue-green-hex}}"
+      },
+      "cyan": {
+        "100": "#{{hue-cyan-hex}}",
+        "200": "#{{hue-cyan-hex}}",
+        "300": "#{{hue-cyan-hex}}",
+        "400": "#{{hue-cyan-hex}}",
+        "500": "#{{hue-cyan-hex}}",
+        "600": "#{{hue-cyan-hex}}",
+        "700": "#{{hue-cyan-hex}}",
+        "800": "#{{hue-cyan-hex}}",
+        "900": "#{{hue-cyan-hex}}"
+      },
+      "blue": {
+        "100": "#{{hue-blue-hex}}",
+        "200": "#{{hue-blue-hex}}",
+        "300": "#{{hue-blue-hex}}",
+        "400": "#{{hue-blue-hex}}",
+        "500": "#{{hue-blue-hex}}",
+        "600": "#{{hue-blue-hex}}",
+        "700": "#{{hue-blue-hex}}",
+        "800": "#{{hue-blue-hex}}",
+        "900": "#{{hue-blue-hex}}"
+      },
+      "purple": {
+        "100": "#{{hue-purple-hex}}",
+        "200": "#{{hue-purple-hex}}",
+        "300": "#{{hue-purple-hex}}",
+        "400": "#{{hue-purple-hex}}",
+        "500": "#{{hue-purple-hex}}",
+        "600": "#{{hue-purple-hex}}",
+        "700": "#{{hue-purple-hex}}",
+        "800": "#{{hue-purple-hex}}",
+        "900": "#{{hue-purple-hex}}"
+      },
+      "brown": {
+        "100": "#{{hue-brown-hex}}",
+        "200": "#{{hue-brown-hex}}",
+        "300": "#{{hue-brown-hex}}",
+        "400": "#{{hue-brown-hex}}",
+        "500": "#{{hue-brown-hex}}",
+        "600": "#{{hue-brown-hex}}",
+        "700": "#{{hue-brown-hex}}",
+        "800": "#{{hue-brown-hex}}",
+        "900": "#{{hue-brown-hex}}"
+      },
+      "accent": {
+        "100": "#{{accent-hex}}",
+        "200": "#{{accent-hex}}",
+        "300": "#{{accent-hex}}",
+        "400": "#{{accent-hex}}",
+        "500": "#{{accent-hex}}",
+        "600": "#{{accent-hex}}",
+        "700": "#{{accent-hex}}",
+        "800": "#{{accent-hex}}",
+        "900": "#{{accent-hex}}"
+      },
+      "interactive": {
+        "100": "#{{accent-hex}}",
+        "200": "#{{accent-hex}}",
+        "300": "#{{accent-hex}}",
+        "400": "#{{accent-hex}}",
+        "500": "#{{accent-hex}}",
+        "600": "#{{accent-hex}}",
+        "700": "#{{accent-hex}}",
+        "800": "#{{accent-hex}}",
+        "900": "#{{accent-hex}}"
+      },
+      "neutral": "$hue.gray"
+    }
+  },
+  "dark": {
+    "hue": {
+      "gray": {
+        "100": "#{{base07-hex}}",
+        "200": "#{{base06-hex}}",
+        "300": "#{{base05-hex}}",
+        "400": "#{{base04-hex}}",
+        "500": "#{{base03-hex}}",
+        "600": "#{{base02-hex}}",
+        "700": "#{{base01-hex}}",
+        "800": "#{{base00-hex}}",
+        "900": "#{{base00-hex}}"
+      },
+      "red": {
+        "100": "#{{hue-red-hex}}",
+        "200": "#{{hue-red-hex}}",
+        "300": "#{{hue-red-hex}}",
+        "400": "#{{hue-red-hex}}",
+        "500": "#{{hue-red-hex}}",
+        "600": "#{{hue-red-hex}}",
+        "700": "#{{hue-red-hex}}",
+        "800": "#{{hue-red-hex}}",
+        "900": "#{{hue-red-hex}}"
+      },
+      "orange": {
+        "100": "#{{hue-orange-hex}}",
+        "200": "#{{hue-orange-hex}}",
+        "300": "#{{hue-orange-hex}}",
+        "400": "#{{hue-orange-hex}}",
+        "500": "#{{hue-orange-hex}}",
+        "600": "#{{hue-orange-hex}}",
+        "700": "#{{hue-orange-hex}}",
+        "800": "#{{hue-orange-hex}}",
+        "900": "#{{hue-orange-hex}}"
+      },
+      "yellow": {
+        "100": "#{{hue-yellow-hex}}",
+        "200": "#{{hue-yellow-hex}}",
+        "300": "#{{hue-yellow-hex}}",
+        "400": "#{{hue-yellow-hex}}",
+        "500": "#{{hue-yellow-hex}}",
+        "600": "#{{hue-yellow-hex}}",
+        "700": "#{{hue-yellow-hex}}",
+        "800": "#{{hue-yellow-hex}}",
+        "900": "#{{hue-yellow-hex}}"
+      },
+      "green": {
+        "100": "#{{hue-green-hex}}",
+        "200": "#{{hue-green-hex}}",
+        "300": "#{{hue-green-hex}}",
+        "400": "#{{hue-green-hex}}",
+        "500": "#{{hue-green-hex}}",
+        "600": "#{{hue-green-hex}}",
+        "700": "#{{hue-green-hex}}",
+        "800": "#{{hue-green-hex}}",
+        "900": "#{{hue-green-hex}}"
+      },
+      "cyan": {
+        "100": "#{{hue-cyan-hex}}",
+        "200": "#{{hue-cyan-hex}}",
+        "300": "#{{hue-cyan-hex}}",
+        "400": "#{{hue-cyan-hex}}",
+        "500": "#{{hue-cyan-hex}}",
+        "600": "#{{hue-cyan-hex}}",
+        "700": "#{{hue-cyan-hex}}",
+        "800": "#{{hue-cyan-hex}}",
+        "900": "#{{hue-cyan-hex}}"
+      },
+      "blue": {
+        "100": "#{{hue-blue-hex}}",
+        "200": "#{{hue-blue-hex}}",
+        "300": "#{{hue-blue-hex}}",
+        "400": "#{{hue-blue-hex}}",
+        "500": "#{{hue-blue-hex}}",
+        "600": "#{{hue-blue-hex}}",
+        "700": "#{{hue-blue-hex}}",
+        "800": "#{{hue-blue-hex}}",
+        "900": "#{{hue-blue-hex}}"
+      },
+      "purple": {
+        "100": "#{{hue-purple-hex}}",
+        "200": "#{{hue-purple-hex}}",
+        "300": "#{{hue-purple-hex}}",
+        "400": "#{{hue-purple-hex}}",
+        "500": "#{{hue-purple-hex}}",
+        "600": "#{{hue-purple-hex}}",
+        "700": "#{{hue-purple-hex}}",
+        "800": "#{{hue-purple-hex}}",
+        "900": "#{{hue-purple-hex}}"
+      },
+      "brown": {
+        "100": "#{{hue-brown-hex}}",
+        "200": "#{{hue-brown-hex}}",
+        "300": "#{{hue-brown-hex}}",
+        "400": "#{{hue-brown-hex}}",
+        "500": "#{{hue-brown-hex}}",
+        "600": "#{{hue-brown-hex}}",
+        "700": "#{{hue-brown-hex}}",
+        "800": "#{{hue-brown-hex}}",
+        "900": "#{{hue-brown-hex}}"
+      },
+      "accent": {
+        "100": "#{{accent-hex}}",
+        "200": "#{{accent-hex}}",
+        "300": "#{{accent-hex}}",
+        "400": "#{{accent-hex}}",
+        "500": "#{{accent-hex}}",
+        "600": "#{{accent-hex}}",
+        "700": "#{{accent-hex}}",
+        "800": "#{{accent-hex}}",
+        "900": "#{{accent-hex}}"
+      },
+      "interactive": {
+        "100": "#{{accent-hex}}",
+        "200": "#{{accent-hex}}",
+        "300": "#{{accent-hex}}",
+        "400": "#{{accent-hex}}",
+        "500": "#{{accent-hex}}",
+        "600": "#{{accent-hex}}",
+        "700": "#{{accent-hex}}",
+        "800": "#{{accent-hex}}",
+        "900": "#{{accent-hex}}"
+      },
+      "neutral": "$hue.gray"
+    }
+  }
+}

@@ -133,6 +133,52 @@ pub const BUILTINS: &[Builtin] = &[
         reload: &[],
     },
     Builtin {
+        name: "bat",
+        output: "bat.tmTheme",
+        template: include_str!("../../../targets/bat/bat.tmTheme.mustache"),
+        // bat reads themes from a cache that `bat cache --build` fills from
+        // its themes folder, where the Home Manager module links this file.
+        reload: &["bat", "cache", "--build"],
+    },
+    Builtin {
+        name: "fzf",
+        output: "fzf.opts",
+        // `FZF_DEFAULT_OPTS_FILE` points here, so each fzf run reads it.
+        template: include_str!("../../../targets/fzf/fzf.opts.mustache"),
+        reload: &[],
+    },
+    Builtin {
+        name: "nushell",
+        output: "nushell.json",
+        // Nushell's `color_config`, which a `pre_prompt` hook loads, so the
+        // next prompt in every shell picks it up.
+        template: include_str!("../../../targets/nushell/nushell.json.mustache"),
+        reload: &[],
+    },
+    Builtin {
+        name: "gitui",
+        output: "gitui.ron",
+        // gitui reads its theme at startup.
+        template: include_str!("../../../targets/gitui/gitui.ron.mustache"),
+        reload: &[],
+    },
+    Builtin {
+        name: "opencode",
+        output: "opencode.json",
+        // An OpenCode 2 theme. Its TUI rescans custom themes on SIGUSR2. The
+        // background server has no handler and would die, so only processes
+        // that handle the signal get it. On NixOS the process may be named
+        // `.opencode-wrapped` (truncated) or `opencode.exe`.
+        template: include_str!("../../../targets/opencode/opencode.json.mustache"),
+        reload: &[
+            "pkill",
+            "-USR2",
+            "--require-handler",
+            "-x",
+            "\\.?opencode.*",
+        ],
+    },
+    Builtin {
         name: "screws",
         output: "screws.json",
         // The theme on screen in Plywood's state schema, plus the resolved
