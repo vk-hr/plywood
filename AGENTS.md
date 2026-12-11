@@ -240,7 +240,8 @@ The generation pins the theme. Runtime changes are previews.
   `targets.{kitty,btop}.enable` (default: the program's own `enable`),
   `targets.zed.enable` (default: `programs.zed-editor.enable`),
   `targets.screws.enable` (default: `programs.screws.enable`),
-  `targets.niri.enable` (default: false), `targets.gtk.enable` (default:
+  `targets.niri.enable` (default: false), `targets.cursor.enable` and
+  `targets.fontconfig.enable` (default: true), `targets.gtk.enable` (default:
   `fonts.sansSerif` is set), `targets.gtk.colors.enable`,
   `targets.gtk.flatpak.enable`, and `targets.qt.enable` (default: false),
   `targets.custom.<name>`
@@ -253,6 +254,16 @@ The generation pins the theme. Runtime changes are previews.
   `fonts.sizes.{applications,terminal,desktop,popups}` (default 12, 12,
   10, 10, as in Stylix). All declared fonts, candidates, and the emoji
   font are installed, with `fonts.fontconfig.enable`.
+- `cursor` (`{ name, package, size }`, null by default) is static, like
+  `fonts.emoji`. Plywood sets `stylix.cursor` from it at normal priority, so
+  users remove their own. The `cursor` target (`targets.cursor.enable`,
+  default true, both modules) sets `home.pointerCursor` with `gtk.enable`
+  and `x11.enable` as defaults, so Stylix's equal definitions win when
+  imported. Home Manager then sets `XCURSOR_THEME`, `XCURSOR_SIZE`, and
+  `XCURSOR_PATH`. The NixOS side installs the package and sets
+  `XCURSOR_THEME` and `XCURSOR_SIZE` as defaults. With the niri target on,
+  the cursor is appended to the niri template, so that target uses a
+  Nix-built template instead of the built-in one.
 - `config.lib.plywood.fonts` holds the pinned `{ name, package }` of each
   declared role, `emoji` when set, and `sizes`, for apps configured in Nix.
 - Fontconfig (`targets.fontconfig.enable`, default true, both modules):
@@ -303,7 +314,7 @@ The generation pins the theme. Runtime changes are previews.
   creates it, Zed needs one restart (seen on a real system).
 - niri: no wiring. The user adds `include optional=true
   "<renderedDir>/niri.kdl"` at the end of the niri config. niri watches
-  included files. Active rings and borders use `accent`, inactive ones
+  included files, and merges `cursor` sections across includes. Active rings and borders use `accent`, inactive ones
   `selection` (niri-flake's Stylix target uses base03 there).
 - Screws: `<renderedDir>/screws.json`; Screws' own module points at it
   once Screws reads Plywood's schema (see the Screws contract below).
@@ -316,13 +327,12 @@ The generation pins the theme. Runtime changes are previews.
 - Stylix fonts: for each declared role, `stylix.fonts.<role>` gets the
   pinned font with its package, looked up among the declared fonts and
   candidates. `stylix.fonts.emoji` gets `fonts.emoji` when set, and
-  `stylix.fonts.sizes` gets `fonts.sizes`. A pinned font missing from both falls back to the declared
-  font with an evaluation warning, as in plywood-core. These are
-  normal-priority definitions, so users declare fonts and sizes in
-  `programs.plywood.fonts`, not in `stylix.fonts`.
+  `stylix.fonts.sizes` gets `fonts.sizes`. A pinned font missing from both
+  falls back to the declared font with an evaluation warning, as in
+  plywood-core. These are normal-priority definitions, so users declare
+  fonts and sizes in `programs.plywood.fonts`, not in `stylix.fonts`.
   NixOS-level Stylix fonts (`followSystem`) are defaults and yield.
-  `lib.stylixFromState` does not carry fonts, since a state has no
-  packages.
+  `lib.stylixFromState` does not carry fonts, since a state has no packages.
 - When Stylix gets the declared scheme (no `stateFile`), a scheme missing
   from `schemeDirs` fails evaluation. Finding it reads `base16-schemes` at
   eval time, as Stylix's own `base16Scheme` path does.
@@ -340,20 +350,20 @@ The generation pins the theme. Runtime changes are previews.
 `programs.plywood` (`nix/nixos-module.nix`, flake output
 `nixosModules.default`), with the options in `nix/common.nix`:
 
-- `appearance` (with `accent`), `stateFile`, `schemeDirs`, `fonts` (roles,
-  emoji, sizes, and candidates), and `semantic`, as in Home Manager, plus
-  `stylix.enable`, `targets.fontconfig.enable`, and
+- `appearance` (with `accent`), `stateFile`, `schemeDirs`, `cursor`,
+  `fonts` (roles, emoji, sizes, and candidates), and `semantic`, as in Home
+  Manager, plus `stylix.enable`, `targets.{fontconfig,cursor}.enable`, and
   `homeManager.shareSettings` (default true).
 - Exposes `config.lib.plywood.semantic` and `config.lib.plywood.fonts`, as
   in Home Manager, for system apps configured in Nix (boot loader,
   greeter).
-- Sets NixOS-level `stylix.base16Scheme`, `stylix.polarity`, and
-  `stylix.fonts` (roles, emoji, sizes) from the pinned state, as the Home
-  Manager module does. System targets (console, greeter, boot loader) change only at
+- Sets NixOS-level `stylix.base16Scheme`, `stylix.polarity`,
+  `stylix.fonts` (roles, emoji, sizes), and `stylix.cursor` from the pinned
+  state and options, as the Home Manager module does. System targets (console, greeter, boot loader) change only at
   rebuild; they cannot preview. Users remove their own definitions of
   these Stylix options.
 - With Home Manager as a NixOS module, adds a shared module that sets the
-  same five options as `mkDefault` in each user's `programs.plywood`, if
+  same six options as `mkDefault` in each user's `programs.plywood`, if
   the user imports the Home Manager module. A user's own value replaces
   the shared one; lists such as `fonts.candidates` do not merge. Its check of `options` sits
   under `config`, or the module's shape would recurse.

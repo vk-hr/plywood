@@ -143,6 +143,37 @@ in
       '';
     };
 
+    cursor = lib.mkOption {
+      type = lib.types.nullOr (
+        lib.types.submodule {
+          options = {
+            name = lib.mkOption {
+              type = lib.types.str;
+              example = "Bibata-Modern-Classic";
+              description = "Cursor theme name within the package.";
+            };
+            package = lib.mkOption {
+              type = lib.types.package;
+              example = lib.literalExpression "pkgs.bibata-cursors";
+              description = "Package that provides the cursor theme.";
+            };
+            size = lib.mkOption {
+              type = lib.types.ints.positive;
+              example = 24;
+              description = "Cursor size in pixels.";
+            };
+          };
+        }
+      );
+      default = null;
+      description = ''
+        Pointer cursor. Static: it changes at rebuild, not with previews.
+        Plywood sets `stylix.cursor` from it, so remove your own, and its
+        `cursor` target passes it to GTK, X11, niri, and the `XCURSOR_*`
+        session variables.
+      '';
+    };
+
     schemeDirs = lib.mkOption {
       type = lib.types.listOf (lib.types.either lib.types.path lib.types.str);
       default = [ "${pkgs.base16-schemes}/share/themes" ];
@@ -315,7 +346,8 @@ in
         fonts = fonts // {
           inherit (cfg.fonts) sizes;
         };
-      };
+      }
+      // lib.optionalAttrs (cfg.cursor != null) { inherit (cfg) cursor; };
 
       # Static fontconfig defaults: the pinned fonts.
       defaultFonts = lib.mapAttrs (_: font: [ font.name ]) fonts;

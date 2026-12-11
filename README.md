@@ -88,6 +88,18 @@ when they start. `fonts.emoji` and `fonts.sizes` are static. A pinned font
 sets `stylix.fonts.<role>`, so Stylix applies it everywhere else on the next
 rebuild. Declare sizes and the emoji font here too, not in `stylix.fonts`.
 
+The cursor is static too. Declare it here instead of in `stylix.cursor`.
+Plywood passes it to GTK, X11, the `XCURSOR_*` variables, Stylix, and the
+rendered `niri.kdl`:
+
+```nix
+programs.plywood.cursor = {
+  name = "Bibata-Modern-Classic";
+  package = pkgs.bibata-cursors;
+  size = 24;
+};
+```
+
 Kitty, btop, and Zed are themed when their `programs.<app>` is enabled,
 and Screws when `programs.screws` is. With Stylix imported, Plywood sets
 `stylix.base16Scheme` and `stylix.polarity` from the pinned theme and turns

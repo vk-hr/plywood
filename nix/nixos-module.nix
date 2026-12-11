@@ -28,6 +28,7 @@ let
           appearance = lib.mapAttrs (_: lib.mkDefault) cfg.appearance;
           stateFile = lib.mkDefault cfg.stateFile;
           schemeDirs = lib.mkDefault cfg.schemeDirs;
+          cursor = lib.mkDefault cfg.cursor;
           fonts =
             lib.mapAttrs (_: lib.mkDefault) (
               lib.getAttrs (
@@ -69,7 +70,7 @@ in
       type = lib.types.bool;
       default = true;
       description = ''
-        Pass `appearance`, `stateFile`, `schemeDirs`, `fonts`, and `semantic` to every
+        Pass `appearance`, `stateFile`, `schemeDirs`, `cursor`, `fonts`, and `semantic` to every
         Home Manager user's `programs.plywood` as defaults. Users still
         import the Home Manager module and set `enable` and `statePath`.
       '';

@@ -57,7 +57,7 @@ do not need runtime previews.
 - [ ] **niri**
   - [x] Focus-ring and border colors through an included KDL file.
   - [ ] Own the layout defaults currently supplied by `stylix.kdl`.
-  - [ ] Apply the configured cursor without Stylix.
+  - [x] Apply the configured cursor without Stylix.
 - [ ] **GTK**
   - [x] GTK 3 and GTK 4 CSS colors.
   - [x] Portal color-scheme updates.
@@ -120,10 +120,10 @@ These are cross-target requirements rather than single application templates.
   - [x] Include Noto Color Emoji.
   - [x] Preserve application, terminal, desktop, and popup font sizes.
   - [x] Expose resolved pinned fonts to NixOS and Home Manager integrations.
-- [ ] **Cursor**
-  - [ ] Bibata cursor package, name, and size.
-  - [ ] GTK, X11, and niri propagation.
-  - [ ] `XCURSOR_SIZE` and related session environment.
+- [x] **Cursor**
+  - [x] Bibata cursor package, name, and size.
+  - [x] GTK, X11, and niri propagation.
+  - [x] `XCURSOR_SIZE` and related session environment.
 - [ ] **Icons**
   - [ ] Papirus dark and light variants.
   - [ ] Polarity-dependent GTK and Qt selection.

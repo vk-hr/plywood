@@ -40,6 +40,11 @@ let
               light = "gruvbox-light-hard";
             };
             semantic.border = "base02";
+            cursor = {
+              name = "Bibata-Modern-Classic";
+              package = pkgs.bibata-cursors;
+              size = 24;
+            };
             fonts = {
               monospace = {
                 name = "DejaVu Sans Mono";
@@ -105,6 +110,12 @@ let
     "stylix gets the sizes" = config.stylix.fonts.sizes.popups == 9;
     "pinned fonts are exposed" = config.lib.plywood.fonts.monospace.name == "Liberation Mono";
     "home manager gets the sizes" = home.programs.plywood.fonts.sizes.popups == 9;
+    "stylix gets the cursor" = config.stylix.cursor.name == "Bibata-Modern-Classic";
+    "the cursor is installed" = lib.elem pkgs.bibata-cursors config.environment.systemPackages;
+    "the cursor sets the session variables" =
+      config.environment.variables.XCURSOR_THEME == "Bibata-Modern-Classic"
+      && config.environment.variables.XCURSOR_SIZE == "24";
+    "home manager gets the cursor" = home.home.pointerCursor.name == "Bibata-Modern-Classic";
     "home manager gets the emoji font" = home.stylix.fonts.emoji.name == "Noto Color Emoji";
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) expectations);

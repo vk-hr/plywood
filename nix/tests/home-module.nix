@@ -51,6 +51,12 @@ let
         appearance.accent = "purple";
         semantic.border = "base02";
         semantic.hues.purple = "base0F";
+        targets.niri.enable = true;
+        cursor = {
+          name = "Bibata-Modern-Classic";
+          package = pkgs.bibata-cursors;
+          size = 24;
+        };
         fonts = {
           monospace = {
             name = "DejaVu Sans Mono";
@@ -184,6 +190,22 @@ let
     "pinned fonts are exposed" =
       styled.lib.plywood.fonts.monospace.package == pkgs.liberation_ttf
       && styled.lib.plywood.fonts.sizes.terminal == 13;
+    "stylix gets the cursor" = styled.stylix.cursor.name == "Bibata-Modern-Classic";
+    "the cursor reaches GTK and X11" =
+      styled.home.pointerCursor.gtk.enable
+      && styled.home.pointerCursor.x11.enable
+      && styled.gtk.cursorTheme.name == "Bibata-Modern-Classic";
+    "the cursor sets the session variables" =
+      styled.home.sessionVariables.XCURSOR_THEME == "Bibata-Modern-Classic"
+      && styled.home.sessionVariables.XCURSOR_SIZE == 24;
+    "no cursor, no pointer cursor" = !plain.home.pointerCursor.enable;
+    "niri without a cursor stays built-in" =
+      let
+        niriPlain = evalHome [ { programs.plywood.targets.niri.enable = true; } ];
+      in
+      !(
+        lib.head (lib.filter (t: t.name == "niri") niriPlain.programs.plywood.internal.targets) ? template
+      );
     "fontconfig links the rendered file" =
       styled.xdg.configFile ? "fontconfig/conf.d/10-plywood-fonts.conf";
     "no fonts declared, no rendered fontconfig" =
@@ -279,6 +301,10 @@ pkgs.runCommand "plywood-home-module" { } ''
   grep -qF '<family>sans-serif</family>' $fc
   ! grep -qF '<family>serif</family>' $fc
   grep -qF '"terminal":13' styled.json
+  niri=$TMPDIR/home/.cache/plywood/rendered/niri.kdl
+  grep -qF 'xcursor-theme "Bibata-Modern-Classic"' $niri
+  grep -qF 'xcursor-size 24' $niri
+  grep -qF 'active-color "#' $niri
   theme=$(grep -o '/nix/store/[^ ]*-plywood-gtk-theme' ${pkgs.writeText "flatpak-activation" flatpak.home.activation.plywoodFlatpakTheme.data})
   for css in gtk-3.0/gtk.css gtk-3.0/gtk-dark.css gtk-4.0/gtk.css gtk-4.0/gtk-dark.css; do
     tail -n1 $theme/$css | grep -qF '@import url("file:///home/test/.cache/plywood/rendered/gtk.css");'
