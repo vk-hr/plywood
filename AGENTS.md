@@ -180,9 +180,10 @@ The generation pins the theme. Runtime changes are previews.
 - Writes the manifest with explicit `renderedDir` and `previewPath`, so
   activation does not depend on XDG variables.
 - Activation runs after `linkGeneration` with the store manifest path. It is
-  non-fatal: a failure prints a warning. A `plywood-login` user service runs
-  the same command at login, for standalone Home Manager without boot
-  activation. Unchanged outputs are not rewritten or reloaded, so repeat
+  non-fatal: a failure prints a warning. As a NixOS module, Home Manager
+  activates at boot. Standalone Home Manager does not, so only there a
+  `plywood-login` user service runs the same command at login
+  (`submoduleSupport.enable` tells the two apart). Unchanged outputs are not rewritten or reloaded, so repeat
   runs are cheap.
 - kitty: `include <renderedDir>/kitty.conf` appended with `mkAfter`. kitty
   logs and ignores a missing include.

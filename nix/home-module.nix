@@ -186,9 +186,9 @@ in
           fi
         '';
 
-        # Activation runs at boot only when Home Manager is a NixOS module.
-        # This covers standalone setups. It is a no-op when nothing changed.
-        systemd.user.services.plywood-login = {
+        # As a NixOS module, Home Manager runs activation at boot. Standalone
+        # Home Manager does not, so this service applies the theme at login.
+        systemd.user.services.plywood-login = lib.mkIf (!config.submoduleSupport.enable) {
           Unit.Description = "Apply the theme pinned by the Home Manager generation";
           Service = {
             Type = "oneshot";

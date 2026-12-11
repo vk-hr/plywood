@@ -47,6 +47,8 @@ let
     }
   ];
   autoPin = evalHome [ { programs.plywood.autoPin = true; } ];
+  # What the NixOS module sets for each user.
+  submodule = evalHome [ { submoduleSupport.enable = true; } ];
 
   manifest = config: config.xdg.configFile."plywood/manifest.json".source;
   activation = config: config.home.activation.plywood.data;
@@ -57,6 +59,8 @@ let
     "btop uses the plywood theme" = plain.programs.btop.settings.color_theme == "plywood";
     "activation resets" = lib.hasInfix " reset; then" (activation plain);
     "autoPin activation applies" = lib.hasInfix " apply; then" (activation autoPin);
+    "standalone applies at login" = plain.systemd.user.services ? plywood-login;
+    "NixOS module skips the login service" = !(submodule.systemd.user.services ? plywood-login);
     "stylix is off without its module" = !plain.programs.plywood.stylix.enable;
     "stylix gets the pinned polarity" = styled.stylix.polarity == "light";
     "stylix gets the pinned scheme" = styled.stylix.base16Scheme.slug == "gruvbox-light-hard";
