@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
+use crate::fonts::Fonts;
 use crate::scheme::Polarity;
 use crate::target::{self, Target};
 use crate::{Error, Result, check_version, io_error, xdg_dir};
@@ -44,8 +45,61 @@ pub struct Manifest {
     /// The appearance the user declared in Nix. Pinned when the generation
     /// pins no state file.
     pub appearance: Appearance,
+    /// Declared fonts and the fonts a preview may pick.
+    #[serde(default)]
+    pub fonts: FontConfig,
     #[serde(default)]
     pub targets: Vec<TargetConfig>,
+}
+
+/// Declared fonts, pinned when the pinned state sets none, and the
+/// installed fonts a preview may pick.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct FontConfig {
+    #[serde(default)]
+    pub monospace: Option<String>,
+    #[serde(default)]
+    pub sans_serif: Option<String>,
+    #[serde(default)]
+    pub serif: Option<String>,
+    /// More installed fonts. Declared fonts are candidates too.
+    #[serde(default)]
+    pub candidates: Vec<String>,
+    #[serde(default)]
+    pub sizes: FontSizes,
+}
+
+/// Font sizes in points. Previews do not change them.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FontSizes {
+    /// GTK's UI font size.
+    #[serde(default)]
+    pub applications: Option<f64>,
+}
+
+impl FontConfig {
+    pub fn declared(&self) -> Fonts {
+        Fonts {
+            monospace: self.monospace.clone(),
+            sans_serif: self.sans_serif.clone(),
+            serif: self.serif.clone(),
+        }
+    }
+
+    /// Declared fonts first, then candidates, without duplicates.
+    pub fn choices(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = Vec::new();
+        let declared = [&self.monospace, &self.sans_serif, &self.serif];
+        let all = declared.into_iter().flatten().chain(&self.candidates);
+        for name in all {
+            if !names.contains(&name.as_str()) {
+                names.push(name);
+            }
+        }
+        names
+    }
 }
 
 /// Declared appearance: the starting polarity and the scheme for each one.
@@ -138,6 +192,16 @@ impl Manifest {
         for target in &mut manifest.targets {
             if let Some(template) = &mut target.template {
                 resolve(template);
+            }
+        }
+
+        // Font names end up in a quoted dconf value (`gtk-font`).
+        for name in manifest.fonts.choices() {
+            let unsafe_char = |c: char| c == '\'' || c == '\\' || c.is_control();
+            if name.is_empty() || name.trim() != name || name.contains(unsafe_char) {
+                return Err(invalid(format!(
+                    "font name `{name}` must be non-empty, without surrounding spaces, single quotes, backslashes, or control characters"
+                )));
             }
         }
 
@@ -265,6 +329,38 @@ mod tests {
         assert!(load(dup).unwrap_err().contains("duplicate"));
         // A custom target whose output defaults to its own name is fine.
         assert!(load(r#"[{ "name": "custom", "template": "t.mustache" }]"#).is_ok());
+    }
+
+    #[test]
+    fn lists_font_choices_and_rejects_unsafe_names() {
+        let dir = temp_dir("manifest-fonts");
+        let path = dir.join("manifest.json");
+        let load = |fonts: &str| {
+            std::fs::write(
+                &path,
+                format!(
+                    r#"{{ "version": 1, "statePath": "s.json",
+                          "appearance": {{ "polarity": "dark", "dark": "x" }},
+                          "fonts": {fonts} }}"#
+                ),
+            )
+            .unwrap();
+            Manifest::load(&path).map_err(|err| err.to_string())
+        };
+        let manifest = load(
+            r#"{ "monospace": "Mono A", "sansSerif": "Sans A",
+                 "candidates": ["Mono B", "Mono A"], "sizes": { "applications": 11 } }"#,
+        )
+        .unwrap();
+        assert_eq!(manifest.fonts.choices(), ["Mono A", "Sans A", "Mono B"]);
+        assert_eq!(manifest.fonts.declared().serif, None);
+        assert!(
+            load(r#"{ "candidates": ["It's"] }"#)
+                .unwrap_err()
+                .contains("single quotes")
+        );
+        assert!(load(r#"{ "monospace": " " }"#).is_err());
+        assert!(load(r#"{ "monospace": "Inter " }"#).is_err());
     }
 
     #[test]

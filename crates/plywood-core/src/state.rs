@@ -15,6 +15,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::fonts::Fonts;
 use crate::scheme::{Polarity, RawScheme, Scheme, System};
 use crate::{Error, Result, check_version, write_atomic};
 
@@ -37,10 +38,14 @@ pub struct ThemeState {
     /// lowercase hex without `#`.
     pub palette: BTreeMap<String, String>,
     pub wallpaper: Option<String>,
+    /// Omitted when no font role is declared, so such states keep the
+    /// pre-font file format.
+    #[serde(default, skip_serializing_if = "Fonts::is_empty")]
+    pub fonts: Fonts,
 }
 
 impl ThemeState {
-    pub fn from_scheme(scheme: &Scheme, wallpaper: Option<String>) -> Self {
+    pub fn from_scheme(scheme: &Scheme, wallpaper: Option<String>, fonts: Fonts) -> Self {
         Self {
             version: VERSION,
             scheme: scheme.slug.clone(),
@@ -54,6 +59,7 @@ impl ThemeState {
                 .map(|(key, color)| (key.clone(), color.hex()))
                 .collect(),
             wallpaper,
+            fonts,
         }
     }
 
@@ -133,7 +139,7 @@ mod tests {
     #[test]
     fn round_trips_through_disk() {
         let scheme = Scheme::from_yaml("gruvbox", GRUVBOX_DARK, Path::new("g.yaml")).unwrap();
-        let state = ThemeState::from_scheme(&scheme, None);
+        let state = ThemeState::from_scheme(&scheme, None, Fonts::default());
         let path = temp_dir("state").join("theme-state.json");
         assert_eq!(ThemeState::load(&path).unwrap(), None);
         state.save(&path).unwrap();
@@ -141,12 +147,19 @@ mod tests {
         assert_eq!(loaded, state);
         assert_eq!(loaded.palette["base00"], "1d2021");
         assert_eq!(loaded.to_scheme("theme-state.json").unwrap(), scheme);
+        assert!(!state.to_json().contains("fonts"));
+
+        let mut fonts = Fonts::default();
+        fonts.set(crate::fonts::Role::Monospace, "Iosevka".into());
+        let state = ThemeState::from_scheme(&scheme, None, fonts);
+        state.save(&path).unwrap();
+        assert_eq!(ThemeState::load(&path).unwrap().unwrap(), state);
     }
 
     #[test]
     fn save_to_repo_needs_folder_and_skips_unchanged() {
         let scheme = Scheme::from_yaml("gruvbox", GRUVBOX_DARK, Path::new("g.yaml")).unwrap();
-        let state = ThemeState::from_scheme(&scheme, None);
+        let state = ThemeState::from_scheme(&scheme, None, Fonts::default());
         let dir = temp_dir("state-repo");
         let missing = dir.join("not-mounted");
         let err = state

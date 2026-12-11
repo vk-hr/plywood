@@ -5,6 +5,7 @@
 
 pub mod daemon;
 pub mod engine;
+pub mod fonts;
 pub mod ipc;
 pub mod manifest;
 pub mod reload;
@@ -61,6 +62,12 @@ pub enum Error {
 
     #[error("could not start reload `{command}`: {source}")]
     Reload { command: String, source: io::Error },
+
+    #[error("no {0} font is declared; set `programs.plywood.fonts.{0}`")]
+    FontRoleNotDeclared(fonts::Role),
+
+    #[error("font `{0}` is not a candidate; add it to `programs.plywood.fonts.candidates`")]
+    FontNotCandidate(String),
 
     /// The requested operation exists in the CLI but has no implementation yet.
     #[error("`{0}` is not implemented yet")]

@@ -5,9 +5,15 @@
 //! the tinted-theming builder spec (`base0A-hex`, `scheme-variant`, ...), so
 //! a full Mustache engine can replace this without changing templates.
 //! Sections are not supported yet. Unknown variables are errors.
+//!
+//! Font variables (`font-monospace`, `font-sans-serif`, `font-serif`,
+//! `font-size-applications`) are Plywood's own. They exist only when set, so
+//! a template that needs an undeclared font fails with a clear error.
 
 use std::collections::BTreeMap;
 
+use crate::fonts::Fonts;
+use crate::manifest::FontSizes;
 use crate::scheme::{Polarity, Scheme};
 
 /// Builds the template variables for a scheme.
@@ -36,6 +42,16 @@ pub fn variables(scheme: &Scheme) -> BTreeMap<String, String> {
         }
     }
     vars
+}
+
+/// Adds the font variables for the set roles and sizes.
+pub fn add_font_variables(vars: &mut BTreeMap<String, String>, fonts: &Fonts, sizes: &FontSizes) {
+    for (role, name) in fonts.iter() {
+        vars.insert(role.variable().into(), name.into());
+    }
+    if let Some(size) = sizes.applications {
+        vars.insert("font-size-applications".into(), size.to_string());
+    }
 }
 
 /// Renders `template` with `vars`. Returns a readable reason on failure.
@@ -78,7 +94,17 @@ mod tests {
 
     fn gruvbox_vars() -> BTreeMap<String, String> {
         let scheme = Scheme::from_yaml("gruvbox", GRUVBOX_DARK, Path::new("g.yaml")).unwrap();
-        variables(&scheme)
+        let mut vars = variables(&scheme);
+        let fonts = Fonts {
+            monospace: Some("Iosevka".into()),
+            sans_serif: Some("Inter".into()),
+            serif: None,
+        };
+        let sizes = FontSizes {
+            applications: Some(11.5),
+        };
+        add_font_variables(&mut vars, &fonts, &sizes);
+        vars
     }
 
     #[test]
@@ -91,6 +117,9 @@ mod tests {
         assert_eq!(out.unwrap(), "bg #1d2021 dark");
         assert_eq!(vars["base0A-rgb-r"], "250");
         assert_eq!(vars["base0A-hex-g"], "bd");
+        assert_eq!(vars["font-sans-serif"], "Inter");
+        assert_eq!(vars["font-size-applications"], "11.5");
+        assert!(!vars.contains_key("font-serif"));
     }
 
     #[test]
@@ -106,12 +135,16 @@ mod tests {
     }
 
     #[test]
-    fn builtin_templates_render() {
+    fn builtin_templates_and_reloads_render() {
         let vars = gruvbox_vars();
         for builtin in BUILTINS {
             let out = render(builtin.template, &vars)
                 .unwrap_or_else(|err| panic!("{}: {err}", builtin.name));
-            assert!(out.contains("1d2021"), "{}", builtin.name);
+            let fonts = builtin.name.ends_with("-font");
+            assert_eq!(out.contains("1d2021"), !fonts, "{}", builtin.name);
+            for arg in builtin.reload {
+                render(arg, &vars).unwrap_or_else(|err| panic!("{}: {err}", builtin.name));
+            }
         }
     }
 }

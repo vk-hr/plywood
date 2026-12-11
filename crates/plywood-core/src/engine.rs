@@ -16,6 +16,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::ErrorKind;
 use std::path::Path;
 
+use crate::fonts::Role;
 use crate::manifest::Manifest;
 use crate::render;
 use crate::scheme::{Polarity, Scheme};
@@ -34,6 +35,8 @@ pub enum Request {
     SetPolarity(Polarity),
     /// Switch to the declared scheme for the other polarity.
     TogglePolarity,
+    /// Use a declared font or candidate for a role. Keeps the scheme.
+    Font(Role, String),
     /// Drop the preview and apply the pinned state.
     Reset,
 }
@@ -78,7 +81,8 @@ pub struct Outcome {
     pub failures: Vec<Error>,
 }
 
-/// The state the current generation pins.
+/// The state the current generation pins. Its fonts cover exactly the
+/// declared roles.
 pub fn pinned_state(manifest: &Manifest) -> Result<Current> {
     if let Some(path) = &manifest.pinned_state {
         let state = ThemeState::load(path)?.ok_or_else(|| Error::Io {
@@ -86,13 +90,13 @@ pub fn pinned_state(manifest: &Manifest) -> Result<Current> {
             source: ErrorKind::NotFound.into(),
         })?;
         return Ok(Current {
-            state,
+            state: with_declared_fonts(state, manifest),
             source: Source::Pinned,
         });
     }
     let scheme = declared(manifest, manifest.appearance.polarity)?;
     Ok(Current {
-        state: ThemeState::from_scheme(&scheme, None),
+        state: ThemeState::from_scheme(&scheme, None, manifest.fonts.declared()),
         source: Source::Declared,
     })
 }
@@ -101,7 +105,7 @@ pub fn pinned_state(manifest: &Manifest) -> Result<Current> {
 pub fn current_state(manifest: &Manifest) -> Result<Current> {
     match ThemeState::load(&manifest.preview_path())? {
         Some(state) => Ok(Current {
-            state,
+            state: with_declared_fonts(state, manifest),
             source: Source::Preview,
         }),
         None => pinned_state(manifest),
@@ -122,18 +126,32 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
         Err(err) => return Err(err),
     };
     let (base, origin) = match preview {
-        Some(state) if *request != Request::Reset => (state, preview_path.display().to_string()),
+        Some(state) if *request != Request::Reset => (
+            with_declared_fonts(state, manifest),
+            preview_path.display().to_string(),
+        ),
         _ => (pinned.state.clone(), pinned_origin(manifest)),
     };
+    let mut fonts = base.fonts.clone();
     let scheme = match request {
         Request::Current | Request::Reset => base.to_scheme(&origin)?,
+        Request::Font(role, name) => {
+            if fonts.get(*role).is_none() {
+                return Err(Error::FontRoleNotDeclared(*role));
+            }
+            if !manifest.fonts.choices().contains(&name.as_str()) {
+                return Err(Error::FontNotCandidate(name.clone()));
+            }
+            fonts.set(*role, name.clone());
+            base.to_scheme(&origin)?
+        }
         Request::Scheme(name) => Scheme::find(name, &manifest.scheme_dirs)?,
         // Already in that polarity: keep a scheme chosen at runtime.
         Request::SetPolarity(polarity) if base.polarity == *polarity => base.to_scheme(&origin)?,
         Request::SetPolarity(polarity) => declared(manifest, *polarity)?,
         Request::TogglePolarity => declared(manifest, base.polarity.toggle())?,
     };
-    let state = ThemeState::from_scheme(&scheme, base.wallpaper);
+    let state = ThemeState::from_scheme(&scheme, base.wallpaper, fonts);
     let targets = manifest.targets()?;
 
     // Record before rendering: a failed write must leave rendered files alone.
@@ -148,13 +166,14 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
         Source::Preview
     };
 
-    let vars = render::variables(&scheme);
+    let mut vars = render::variables(&scheme);
+    render::add_font_variables(&mut vars, &state.fonts, &manifest.fonts.sizes);
     let mut failures = Vec::new();
     let mut updated = Vec::new();
     for target in &targets {
         match render_target(target, &vars) {
-            Ok(true) => updated.push(target),
-            Ok(false) => {}
+            Ok(Some(reload)) => updated.push((target, reload)),
+            Ok(None) => {}
             Err(err) => {
                 tracing::warn!(target = %target.name, error = %err, "render failed");
                 failures.push(err);
@@ -163,11 +182,11 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
     }
 
     let mut reloads_started = 0;
-    for target in &updated {
-        if target.reload.is_empty() {
+    for (target, reload) in &updated {
+        if reload.is_empty() {
             continue;
         }
-        match reload::spawn(&target.reload) {
+        match reload::spawn(reload) {
             Ok(()) => reloads_started += 1,
             Err(err) => {
                 tracing::warn!(target = %target.name, error = %err, "reload failed");
@@ -176,7 +195,7 @@ pub fn apply(manifest: &Manifest, request: &Request) -> Result<Outcome> {
         }
     }
 
-    let updated = updated.iter().map(|t| t.name.clone()).collect();
+    let updated = updated.iter().map(|(t, _)| t.name.clone()).collect();
     Ok(Outcome {
         state,
         source,
@@ -193,6 +212,13 @@ pub fn pin(manifest: &Manifest) -> Result<(ThemeState, bool)> {
     let current = current_state(manifest)?;
     let changed = current.state.save_to_repo(&manifest.state_path)?;
     Ok((current.state, changed))
+}
+
+/// Fits a saved state's fonts to the roles and fonts the manifest offers.
+fn with_declared_fonts(mut state: ThemeState, manifest: &Manifest) -> ThemeState {
+    let fonts = &manifest.fonts;
+    state.fonts = state.fonts.within(&fonts.declared(), &fonts.choices());
+    state
 }
 
 fn declared(manifest: &Manifest, polarity: Polarity) -> Result<Scheme> {
@@ -229,17 +255,29 @@ fn lock(rendered_dir: &Path) -> Result<File> {
     Ok(file)
 }
 
-/// Renders one target. Returns `false` when the output already holds the
-/// result, so the file is not rewritten and the app is not reloaded.
-fn render_target(target: &Target, vars: &BTreeMap<String, String>) -> Result<bool> {
-    let template = target.template.read()?;
-    let text = render::render(&template, vars).map_err(|reason| Error::Target {
+/// Renders one target and its reload argv. Returns `None` when the output
+/// already holds the result, so the file is not rewritten and the app is
+/// not reloaded.
+fn render_target(target: &Target, vars: &BTreeMap<String, String>) -> Result<Option<Vec<String>>> {
+    let fail = |reason| Error::Target {
         target: target.name.clone(),
         reason,
-    })?;
+    };
+    let template = target.template.read()?;
+    let text = render::render(&template, vars).map_err(fail)?;
+    let reload = if target.reload_is_template {
+        target
+            .reload
+            .iter()
+            .map(|arg| render::render(arg, vars))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(fail)?
+    } else {
+        target.reload.clone()
+    };
     if fs::read(&target.output).is_ok_and(|old| old == text.as_bytes()) {
-        return Ok(false);
+        return Ok(None);
     }
     write_atomic(&target.output, text.as_bytes())?;
-    Ok(true)
+    Ok(Some(reload))
 }

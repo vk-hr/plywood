@@ -9,6 +9,7 @@ use crate::manifest::TargetConfig;
 use crate::{Error, Result, io_error};
 
 /// A built-in target: template, output file name, and default reload argv.
+/// The default reload arguments are templates too, with the same variables.
 #[derive(Debug)]
 pub struct Builtin {
     pub name: &'static str,
@@ -28,11 +29,33 @@ pub const BUILTINS: &[Builtin] = &[
         reload: &[],
     },
     Builtin {
+        name: "kitty-font",
+        output: "kitty-font.conf",
+        template: include_str!("../templates/kitty-font.conf.mustache"),
+        reload: &[],
+    },
+    Builtin {
         name: "btop",
         output: "btop.theme",
         template: include_str!("../templates/btop.theme.mustache"),
         // btop >= 1.3.1 reloads config and theme on SIGUSR2.
         reload: &["pkill", "-USR2", "-x", "btop"],
+    },
+    Builtin {
+        name: "gtk-font",
+        output: "gtk-font.txt",
+        // The output records the value written to dconf, so an unchanged
+        // font skips the write.
+        template: include_str!("../templates/gtk-font.txt.mustache"),
+        // GTK reads `font-name` through dconf, as Home Manager's `gtk.font`
+        // sets it. `dconf` talks to dconf-service directly; `gsettings`
+        // silently writes to memory without the dconf GIO module.
+        reload: &[
+            "dconf",
+            "write",
+            "/org/gnome/desktop/interface/font-name",
+            "'{{font-sans-serif}} {{font-size-applications}}'",
+        ],
     },
     Builtin {
         name: "palette-json",
@@ -53,6 +76,9 @@ pub struct Target {
     pub template: TemplateSource,
     pub output: PathBuf,
     pub reload: Vec<String>,
+    /// The reload argv is a built-in default whose arguments are templates.
+    /// A `reload` from the manifest is used as is.
+    pub reload_is_template: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -82,6 +108,7 @@ pub(crate) fn resolve(config: &TargetConfig, rendered_dir: &Path) -> Result<Targ
         .clone()
         .or_else(|| builtin.map(|b| PathBuf::from(b.output)))
         .unwrap_or_else(|| PathBuf::from(&config.name));
+    let reload_is_template = config.reload.is_none() && builtin.is_some();
     let reload = config.reload.clone().unwrap_or_else(|| {
         builtin
             .map(|b| b.reload.iter().map(|s| s.to_string()).collect())
@@ -105,5 +132,6 @@ pub(crate) fn resolve(config: &TargetConfig, rendered_dir: &Path) -> Result<Targ
         template,
         output: rendered_dir.join(output),
         reload,
+        reload_is_template,
     })
 }
