@@ -43,10 +43,44 @@ let
     {
       stylix.enable = true;
       stylix.enableReleaseChecks = false;
-      programs.plywood.stateFile = ./theme-state.json;
+      programs.plywood = {
+        # Pins "Liberation Mono" for monospace and no sansSerif.
+        stateFile = ./theme-state.json;
+        fonts = {
+          monospace = {
+            name = "DejaVu Sans Mono";
+            package = pkgs.dejavu_fonts;
+          };
+          sansSerif = {
+            name = "DejaVu Sans";
+            package = pkgs.dejavu_fonts;
+          };
+          candidates = [
+            {
+              name = "Liberation Mono";
+              package = pkgs.liberation_ttf;
+            }
+          ];
+        };
+      };
     }
   ];
   autoPin = evalHome [ { programs.plywood.autoPin = true; } ];
+  # The pinned "Liberation Mono" is no longer a candidate.
+  dropped = evalHome [
+    stylix.homeModules.stylix
+    {
+      stylix.enable = true;
+      stylix.enableReleaseChecks = false;
+      programs.plywood = {
+        stateFile = ./theme-state.json;
+        fonts.monospace = {
+          name = "DejaVu Sans Mono";
+          package = pkgs.dejavu_fonts;
+        };
+      };
+    }
+  ];
   # What the NixOS module sets for each user.
   submodule = evalHome [ { submoduleSupport.enable = true; } ];
 
@@ -68,6 +102,18 @@ let
     "stylix btop colors are off" = !styled.stylix.targets.btop.colors.enable;
     "stylix includes no kitty theme" =
       !lib.hasInfix "include /nix/store" styled.programs.kitty.extraConfig;
+    "no fonts declared, no kitty font" = !lib.hasInfix "kitty-font" plain.programs.kitty.extraConfig;
+    "kitty includes the font after colors" =
+      lib.hasSuffix "kitty.conf\ninclude /home/test/.cache/plywood/rendered/kitty-font.conf\n" styled.programs.kitty.extraConfig;
+    "stylix gets the pinned font" = styled.stylix.fonts.monospace.name == "Liberation Mono";
+    "stylix gets its package" = styled.stylix.fonts.monospace.package == pkgs.liberation_ttf;
+    "stylix gets declared fonts for unpinned roles" =
+      styled.stylix.fonts.sansSerif.name == "DejaVu Sans";
+    "a dropped candidate falls back to the declared font" =
+      dropped.stylix.fonts.monospace.name == "DejaVu Sans Mono";
+    "candidates are installed" = lib.elem pkgs.liberation_ttf styled.home.packages;
+    "gtk follows sansSerif" =
+      styled.programs.plywood.targets.gtk.enable && !plain.programs.plywood.targets.gtk.enable;
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) expectations);
 in
@@ -78,5 +124,8 @@ pkgs.runCommand "plywood-home-module" { } ''
   $plywood --manifest ${manifest plain} status | grep -q 'source:   declared appearance'
   $plywood --manifest ${manifest styled} status | grep -q 'scheme:   gruvbox-light-hard'
   $plywood --manifest ${manifest styled} status | grep -q 'source:   pinned by this generation'
+  $plywood --manifest ${manifest styled} status | grep -q 'fonts:    monospace=Liberation Mono, sansSerif=DejaVu Sans'
+  $plywood --manifest ${manifest styled} font list | grep -q 'Liberation Mono.(monospace)'
+  $plywood --manifest ${manifest styled} target list | grep -q 'dconf write /org/gnome/desktop/interface/font-name'
   touch $out
 ''

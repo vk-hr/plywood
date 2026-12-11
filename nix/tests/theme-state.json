@@ -23,5 +23,8 @@
     "base0E": "8f3f71",
     "base0F": "d65d0e"
   },
-  "wallpaper": null
+  "wallpaper": null,
+  "fonts": {
+    "monospace": "Liberation Mono"
+  }
 }

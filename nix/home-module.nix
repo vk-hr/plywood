@@ -3,7 +3,7 @@
 # The generation pins a theme: `stateFile` (a copy of the repo state file),
 # or the declared `appearance`. Activation applies it and drops any runtime
 # preview. The module writes the manifest, wires target includes once, and
-# feeds the pinned theme to Stylix.
+# feeds the pinned theme and fonts to Stylix.
 {
   config,
   lib,
@@ -38,9 +38,47 @@ let
       lib.findFirst builtins.pathExists (throw "programs.plywood: scheme `${name}` is not in schemeDirs")
         candidates;
 
+  fontType = lib.types.submodule {
+    options = {
+      name = lib.mkOption {
+        type = lib.types.str;
+        example = "Inter";
+        description = "Font family name, as fontconfig reports it.";
+      };
+      package = lib.mkOption {
+        type = lib.types.package;
+        example = lib.literalExpression "pkgs.inter";
+        description = "Package that provides the font.";
+      };
+    };
+  };
+  roles = [
+    "monospace"
+    "sansSerif"
+    "serif"
+  ];
+  declaredFonts = lib.filterAttrs (_: font: font != null) (lib.getAttrs roles cfg.fonts);
+  fontChoices = lib.attrValues declaredFonts ++ cfg.fonts.candidates;
+  pinnedFonts = if pinned == null then { } else pinned.fonts or { };
+  # The pinned font for a declared role, with its package. A font no longer
+  # offered falls back to the declared one. Mirrors `Fonts::within` in
+  # plywood-core.
+  pinnedFont =
+    role: declared:
+    let
+      name = pinnedFonts.${role} or declared.name;
+    in
+    lib.findFirst (font: font.name == name)
+      (lib.warn "programs.plywood: the pinned ${role} font `${name}` is no longer declared or a candidate; using `${declared.name}`" declared)
+      fontChoices;
+
+  kittyFont = cfg.targets.kitty.enable && cfg.fonts.monospace != null;
+
   targets =
     lib.optional cfg.targets.kitty.enable { name = "kitty"; }
-    ++ lib.optional cfg.targets.btop.enable { name = "btop"; };
+    ++ lib.optional kittyFont { name = "kitty-font"; }
+    ++ lib.optional cfg.targets.btop.enable { name = "btop"; }
+    ++ lib.optional cfg.targets.gtk.enable { name = "gtk-font"; };
 
   manifest = pkgs.writeText "plywood-manifest.json" (
     builtins.toJSON (
@@ -51,6 +89,10 @@ let
         inherit renderedDir;
         schemeDirs = map toString cfg.schemeDirs;
         appearance = lib.filterAttrs (_: value: value != null) cfg.appearance;
+        fonts = lib.mapAttrs (_: font: font.name) declaredFonts // {
+          candidates = lib.unique (map (font: font.name) fontChoices);
+          sizes.applications = cfg.fonts.sizes.applications;
+        };
         inherit targets;
       }
       // lib.optionalAttrs (cfg.stateFile != null) {
@@ -137,6 +179,42 @@ in
       description = "Directories searched for `<slug>.yaml` schemes, in order.";
     };
 
+    fonts =
+      lib.genAttrs roles (
+        role:
+        lib.mkOption {
+          type = lib.types.nullOr fontType;
+          default = null;
+          description = ''
+            Declared ${role} font, pinned until a pinned state sets another.
+            Plywood themes only declared roles, and sets
+            `stylix.fonts.${role}` to the pinned font.
+          '';
+        }
+      )
+      // {
+        candidates = lib.mkOption {
+          type = lib.types.listOf fontType;
+          default = [ ];
+          example = lib.literalExpression ''
+            [
+              { name = "Iosevka"; package = pkgs.iosevka; }
+              { name = "Inter"; package = pkgs.inter; }
+            ]
+          '';
+          description = ''
+            More fonts to install, so previews can pick them with
+            `plywood font set`. Declared fonts are candidates too.
+          '';
+        };
+        sizes.applications = lib.mkOption {
+          type = lib.types.number;
+          default = if options ? stylix then config.stylix.fonts.sizes.applications else 11;
+          defaultText = lib.literalMD "Stylix's `fonts.sizes.applications`, else 11";
+          description = "GTK UI font size in points. Previews keep it.";
+        };
+      };
+
     stylix.enable = lib.mkOption {
       type = lib.types.bool;
       default = options ? stylix;
@@ -160,6 +238,15 @@ in
         defaultText = lib.literalExpression "config.programs.btop.enable";
         description = "Theme btop. Reloads with `SIGUSR2` (btop >= 1.3.1).";
       };
+      gtk.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = cfg.fonts.sansSerif != null;
+        defaultText = lib.literalExpression "config.programs.plywood.fonts.sansSerif != null";
+        description = ''
+          Set the GTK UI font (`org.gnome.desktop.interface` `font-name`)
+          through dconf. Needs `fonts.sansSerif`.
+        '';
+      };
     };
   };
 
@@ -175,9 +262,15 @@ in
             assertion = lib.hasPrefix "/" cfg.statePath;
             message = "programs.plywood.statePath must be an absolute path.";
           }
+          {
+            assertion = cfg.targets.gtk.enable -> cfg.fonts.sansSerif != null;
+            message = "programs.plywood.targets.gtk needs programs.plywood.fonts.sansSerif.";
+          }
         ];
 
-        home.packages = [ cfg.package ];
+        # Previews can only pick installed fonts.
+        home.packages = [ cfg.package ] ++ map (font: font.package) fontChoices;
+        fonts.fontconfig.enable = lib.mkIf (fontChoices != [ ]) (lib.mkDefault true);
         xdg.configFile."plywood/manifest.json".source = manifest;
 
         home.activation.plywood = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
@@ -199,9 +292,12 @@ in
       }
 
       (lib.mkIf cfg.targets.kitty.enable {
-        programs.kitty.extraConfig = lib.mkAfter ''
-          include ${renderedDir}/kitty.conf
-        '';
+        # After Stylix's `font_family`, so the previewed font wins. Stylix
+        # keeps the size.
+        programs.kitty.extraConfig = lib.mkAfter (
+          "include ${renderedDir}/kitty.conf\n"
+          + lib.optionalString kittyFont "include ${renderedDir}/kitty-font.conf\n"
+        );
       })
 
       (lib.mkIf cfg.targets.btop.enable {
@@ -219,6 +315,7 @@ in
               if pinned == null then declaredScheme cfg.appearance.polarity else plywoodLib.stylixScheme pinned;
             targets.kitty.colors.enable = lib.mkIf cfg.targets.kitty.enable false;
             targets.btop.colors.enable = lib.mkIf cfg.targets.btop.enable false;
+            fonts = lib.mapAttrs pinnedFont declaredFonts;
           };
         }
       ))
