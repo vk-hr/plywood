@@ -43,9 +43,18 @@ impl Fixture {
             .replace("\"dark\"", "\"light\"")
             .replace("#1d2021", "#f9f5d7");
         fs::write(dir.join("schemes/test-light.yaml"), light).unwrap();
+        let fx = Self { dir };
+        fx.write_manifest("", "");
+        fx
+    }
+
+    /// Writes the manifest, with `fields` (each ending in a comma) added at
+    /// the top and `targets` (each starting with a comma) after the
+    /// built-ins.
+    fn write_manifest(&self, fields: &str, targets: &str) {
         let manifest = format!(
             r#"{{
-              "version": 1,
+              "version": 1, {fields}
               "statePath": "config-repo/plywood/theme-state.json",
               "previewPath": "state/preview.json",
               "renderedDir": "rendered",
@@ -54,13 +63,12 @@ impl Fixture {
               "targets": [
                 {{ "name": "kitty", "reload": ["touch", "{}"] }},
                 {{ "name": "btop", "reload": [] }},
-                {{ "name": "palette-json" }}
+                {{ "name": "palette-json" }} {targets}
               ]
             }}"#,
-            dir.join("reloaded").display()
+            self.dir.join("reloaded").display()
         );
-        fs::write(dir.join("manifest.json"), manifest).unwrap();
-        Self { dir }
+        fs::write(self.dir.join("manifest.json"), manifest).unwrap();
     }
 
     /// Adds top-level manifest fields, e.g. `"autoPin": true`.
@@ -270,6 +278,83 @@ fn closed_stdout_exits_quietly() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
+}
+
+/// A fixture with declared fonts and font targets. The GTK reload is a
+/// custom one, so it runs as written: `{{...}}` stays literal.
+fn font_fixture(name: &str) -> Fixture {
+    let fx = Fixture::new(name);
+    fx.write_manifest(
+        r#""fonts": { "monospace": "Mono A", "sansSerif": "Sans A",
+                      "candidates": ["Mono B"], "sizes": { "applications": 11 } },"#,
+        &format!(
+            r#", {{ "name": "kitty-font" }},
+                {{ "name": "gtk-font", "reload": ["touch", "{}/gtk {{{{font-sans-serif}}}}"] }}"#,
+            fx.dir.display()
+        ),
+    );
+    fx
+}
+
+#[test]
+fn font_preview_pin_and_reset() {
+    let fx = font_fixture("fonts");
+    let status = fx.ok(&["status"]);
+    assert!(
+        status.contains("fonts:    monospace=Mono A, sansSerif=Sans A"),
+        "{status}"
+    );
+    fx.ok(&["apply"]);
+    assert!(
+        fx.read("rendered/kitty-font.conf")
+            .contains("font_family Mono A")
+    );
+    assert_eq!(fx.read("rendered/gtk-font.txt"), "Sans A 11\n");
+    assert!(
+        wait_for(&fx.dir.join("gtk {{font-sans-serif}}")),
+        "gtk reload did not run as written"
+    );
+    assert_eq!(
+        fx.ok(&["font", "list"]),
+        "Mono A\t(monospace)\nSans A\t(sansSerif)\nMono B\n"
+    );
+
+    let out = fx.ok(&["font", "set", "monospace", "Mono B"]);
+    assert!(
+        out.contains("updated 1/5 targets, started 0 reloads"),
+        "{out}"
+    );
+    assert!(
+        fx.read("rendered/kitty-font.conf")
+            .contains("font_family Mono B")
+    );
+    assert!(fx.read(PREVIEW).contains(r#""monospace": "Mono B""#));
+
+    // A scheme change keeps the previewed font.
+    fx.ok(&["apply", "test-light"]);
+    assert!(fx.read(PREVIEW).contains(r#""monospace": "Mono B""#));
+    assert!(fx.read("rendered/kitty-font.conf").contains("Mono B"));
+
+    fx.ok(&["pin"]);
+    assert!(fx.read(REPO_STATE).contains(r#""monospace": "Mono B""#));
+    fx.ok(&["reset"]);
+    assert!(
+        fx.read("rendered/kitty-font.conf")
+            .contains("font_family Mono A")
+    );
+    assert!(!fx.exists(PREVIEW));
+}
+
+#[test]
+fn font_set_rejects_unknown_fonts_and_undeclared_roles() {
+    let fx = font_fixture("font-errors");
+    let out = fx.run(&["font", "set", "monospace", "Nope"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("`Nope` is not a candidate"));
+    let out = fx.run(&["font", "set", "serif", "Mono B"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no serif font is declared"));
+    assert!(!fx.exists(PREVIEW));
 }
 
 #[test]

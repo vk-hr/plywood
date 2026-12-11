@@ -7,6 +7,7 @@ use std::process::{self, ExitCode};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use plywood_core::engine::{self, Request, Source};
+use plywood_core::fonts::Role;
 use plywood_core::manifest::Manifest;
 use plywood_core::scheme::{self, Polarity};
 use plywood_core::state::ThemeState;
@@ -57,6 +58,11 @@ enum Command {
     Polarity {
         #[command(subcommand)]
         action: PolarityAction,
+    },
+    /// Preview fonts.
+    Font {
+        #[command(subcommand)]
+        action: FontAction,
     },
     /// Write the state on screen to the repo state file. The next rebuild
     /// pins it.
@@ -112,6 +118,31 @@ impl From<PolarityArg> for Polarity {
 }
 
 #[derive(Debug, Subcommand)]
+enum FontAction {
+    /// List the fonts a preview may pick: declared fonts and candidates.
+    List,
+    /// Use an installed font for a role.
+    Set { role: RoleArg, name: String },
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum RoleArg {
+    Monospace,
+    SansSerif,
+    Serif,
+}
+
+impl From<RoleArg> for Role {
+    fn from(arg: RoleArg) -> Self {
+        match arg {
+            RoleArg::Monospace => Self::Monospace,
+            RoleArg::SansSerif => Self::SansSerif,
+            RoleArg::Serif => Self::Serif,
+        }
+    }
+}
+
+#[derive(Debug, Subcommand)]
 enum SchemeAction {
     /// List scheme slugs from the manifest's scheme directories.
     List,
@@ -153,6 +184,12 @@ fn run(cli: Cli) -> Result<ExitCode> {
         Command::Polarity {
             action: PolarityAction::Set { polarity },
         } => Request::SetPolarity(polarity.into()),
+        Command::Font {
+            action: FontAction::Set { role, name },
+        } => Request::Font(role.into(), name),
+        Command::Font {
+            action: FontAction::List,
+        } => return list_fonts(&load_manifest(cli.manifest)?),
         Command::Reset => Request::Reset,
         Command::Pin => return pin(&load_manifest(cli.manifest)?),
         Command::Status { json } => return status(&load_manifest(cli.manifest)?, json),
@@ -189,13 +226,14 @@ fn load_manifest(path: Option<PathBuf>) -> Result<Manifest> {
 fn apply(manifest: &Manifest, request: &Request) -> Result<ExitCode> {
     let outcome = engine::apply(manifest, request)?;
     let total = manifest.targets.len();
+    let reloads = outcome.reloads_started;
     outln!(
-        "applied {} ({}, {}): updated {}/{total} targets, started {} reloads",
+        "applied {} ({}, {}): updated {}/{total} targets, started {reloads} {}",
         outcome.state.scheme,
         outcome.state.polarity,
         outcome.source,
         outcome.updated.len(),
-        outcome.reloads_started,
+        if reloads == 1 { "reload" } else { "reloads" },
     );
     for err in &outcome.failures {
         eprintln!("plywood: {err}");
@@ -231,6 +269,14 @@ fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
     outln!("scheme:   {} ({})", state.scheme, state.name);
     outln!("polarity: {}", state.polarity);
     outln!("system:   {}", state.system.as_str());
+    if !state.fonts.is_empty() {
+        let fonts: Vec<_> = state
+            .fonts
+            .iter()
+            .map(|(role, name)| format!("{role}={name}"))
+            .collect();
+        outln!("fonts:    {}", fonts.join(", "));
+    }
     let source = match (current.source, &manifest.pinned_state) {
         (Source::Preview, _) => format!(
             "preview at {} (`plywood pin` keeps it, `plywood reset` drops it)",
@@ -250,6 +296,24 @@ fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
     outln!("rendered: {}", manifest.rendered_dir().display());
     let names: Vec<_> = manifest.targets.iter().map(|t| t.name.as_str()).collect();
     outln!("targets:  {}", names.join(", "));
+    Ok(ExitCode::SUCCESS)
+}
+
+/// One font per line; fonts on screen are followed by their roles.
+fn list_fonts(manifest: &Manifest) -> Result<ExitCode> {
+    let fonts = engine::current_state(manifest)?.state.fonts;
+    for name in manifest.fonts.choices() {
+        let roles: Vec<_> = fonts
+            .iter()
+            .filter(|(_, font)| *font == name)
+            .map(|(role, _)| role.as_str())
+            .collect();
+        if roles.is_empty() {
+            outln!("{name}");
+        } else {
+            outln!("{name}\t({})", roles.join(", "));
+        }
+    }
     Ok(ExitCode::SUCCESS)
 }
 
@@ -301,6 +365,8 @@ mod tests {
             &["apply"],
             &["polarity", "toggle"],
             &["polarity", "set", "light"],
+            &["font", "list"],
+            &["font", "set", "sans-serif", "Inter"],
             &["pin"],
             &["reset"],
             &["status", "--json"],
