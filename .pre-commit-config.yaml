@@ -1,0 +1,42 @@
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: check-json
+      - id: check-toml
+      - id: check-yaml
+
+  - repo: local
+    hooks:
+      - id: nixfmt
+        name: Format Nix
+        entry: nixfmt
+        language: system
+        files: \.nix$
+        require_serial: true
+      - id: rustfmt
+        name: Format Rust
+        entry: cargo fmt --all --
+        language: system
+        files: \.rs$
+        require_serial: true
+      - id: clippy
+        name: Lint Rust
+        entry: cargo clippy --workspace --all-targets -- -D warnings
+        language: system
+        files: '(^|/)([^/]+\.rs|Cargo\.(toml|lock))$'
+        pass_filenames: false
+      - id: oxfmt
+        name: Format with Oxfmt
+        entry: oxfmt --write
+        language: system
+        files: \.(cjs|cts|css|gql|graphql|graphqls|html?|js|json5?|jsonc|jsx|less|markdown|md|mjs|mts|pcss|postcss|scss|toml|ts|tsx|vue|yaml|yml)$
+        require_serial: true

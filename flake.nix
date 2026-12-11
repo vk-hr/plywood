@@ -99,6 +99,9 @@
             clippy
             rustfmt
             rust-analyzer
+            nixfmt
+            oxfmt
+            pre-commit
           ];
         };
       });

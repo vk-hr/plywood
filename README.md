@@ -212,17 +212,23 @@ a package update, pins whatever you previewed last.
 
 ## Development
 
-Requires Nix with flakes. The devShell provides `rustc`, `cargo`, `clippy`,
-`rustfmt`, and `rust-analyzer`.
+Requires Nix with flakes. The devShell provides the Rust tools, `pre-commit`,
+`nixfmt`, and `oxfmt`.
 
 ```sh
 direnv allow               # or: nix develop
+pre-commit install         # enable the Git pre-commit hook
 cargo build
 cargo test --workspace
 nix build                  # package, with tests
 nix flake check
 nix run . -- --help
 ```
+
+The hook formats staged Nix, Rust, Markdown, JSON, YAML, and TOML files, lints
+Rust with Clippy, and checks whitespace, line endings, and file syntax. If a
+formatter changes a file, review and stage the changes, then retry the commit.
+Run `pre-commit run --all-files` to check the whole repository manually.
 
 ## License
 
