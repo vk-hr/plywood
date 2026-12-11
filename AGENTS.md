@@ -21,10 +21,10 @@ nixpkgs `base16-schemes` package ships only the Base16 set
 `docs/concept.md` is the product source of truth. Read it before any design
 work. Do not edit it unless asked.
 
-Status: prototype. `apply`, `polarity`, `pin`, `reset`, `status`,
-`scheme list`, and `target list` work with three test targets. `daemon` and
-`ipc` are stubs. The Home Manager module themes kitty and btop and feeds
-Stylix.
+Status: prototype. `apply`, `polarity`, `font`, `pin`, `reset`, `status`,
+`scheme list`, and `target list` work with five test targets. `daemon` and
+`ipc` are stubs. The Home Manager module themes kitty, btop, and the GTK UI
+font, and feeds Stylix.
 
 ## Repo layout
 
@@ -34,6 +34,7 @@ crates/plywood-core/    library: domain model and engine
   src/scheme.rs         tinted-theming YAML, Base16/Base24 palette, polarity
   src/manifest.rs       manifest.json from the Home Manager module
   src/state.rs          theme state schema: preview, repo file, pinned copy
+  src/fonts.rs          font roles (monospace, sansSerif, serif)
   src/engine.rs         apply pipeline (scheme -> state -> render -> reload), pin
   src/render.rs         Mustache variable subset, tinted-theming variables
   src/target.rs         built-in targets and target resolution
@@ -60,6 +61,8 @@ One binary exposes every layer:
 ```
 plywood [--manifest PATH] apply [SCHEME]      # preview; slug or .yaml path; none = re-apply
 plywood polarity toggle | set <dark|light>    # preview
+plywood font list                             # declared fonts and candidates
+plywood font set <monospace|sans-serif|serif> <NAME>   # preview
 plywood pin                                   # write the state on screen to statePath
 plywood reset                                 # drop the preview, apply the pinned state
 plywood status [--json]
@@ -85,6 +88,12 @@ daemon exists, the CLI should go through IPC when a daemon is running.
   "renderedDir": "/home/me/.cache/plywood/rendered",
   "schemeDirs": ["/nix/store/...-base16-schemes/share/themes"],
   "appearance": { "polarity": "dark", "dark": "gruvbox-dark-hard", "light": "gruvbox-light-hard" },
+  "fonts": {
+    "monospace": "JetBrainsMono Nerd Font",
+    "sansSerif": "Inter",
+    "candidates": ["JetBrainsMono Nerd Font", "Inter", "Iosevka"],
+    "sizes": { "applications": 11 }
+  },
   "targets": [
     { "name": "kitty" },
     { "name": "btop", "output": "btop.theme" },
@@ -102,6 +111,11 @@ daemon exists, the CLI should go through IPC when a daemon is running.
 - `appearance` must name a scheme for its `polarity`. `polarity toggle`/`set`
   switch to the declared scheme for the other polarity. `polarity set` to
   the current polarity keeps a scheme chosen at runtime.
+- `fonts` declares a font per role. Only declared roles are themed, and
+  `font set` refuses other roles. `candidates` lists installed fonts a
+  preview may pick; declared fonts count too. Font names must not have
+  surrounding spaces, single quotes, backslashes, or control characters
+  (`gtk-font` quotes them for dconf). `sizes.applications` is GTK's UI font size; previews keep it.
 - `renderedDir` defaults to `$XDG_CACHE_HOME/plywood/rendered`.
 - A target `name` selects a built-in unless `template` is set. `output` is
   relative to `renderedDir` and must not contain `..`. Omit `reload` for the
@@ -119,7 +133,12 @@ The generation pins the theme. Runtime changes are previews.
   unset. Read-only. The Home Manager module copies `stateFile` into the
   store and reads it with `lib.importJSON` to set `stylix.base16Scheme` and
   `stylix.polarity`.
-- **Preview:** `apply` and `polarity` write `previewPath`. The screen shows
+- **Fonts:** a state's fonts cover exactly the declared roles. Loading a
+  pinned or preview state drops roles no longer declared, and uses the
+  declared font for new roles and for fonts no longer declared or a
+  candidate. `font set` keeps the scheme, and scheme or
+  polarity changes keep the fonts.
+- **Preview:** `apply`, `polarity`, and `font set` write `previewPath`. The screen shows
   the preview if there is one, else the pinned state. An apply that lands
   on the pinned state removes the preview. `reset` drops it.
 - **Activation:** the Home Manager module runs `plywood reset` at switch
@@ -154,7 +173,8 @@ The generation pins the theme. Runtime changes are previews.
   "system": "base16",
   "polarity": "dark",
   "palette": { "base00": "1d2021", "...": "...", "base0F": "d65d0e" },
-  "wallpaper": null
+  "wallpaper": null,
+  "fonts": { "monospace": "JetBrainsMono Nerd Font", "sansSerif": "Inter" }
 }
 ```
 
@@ -162,10 +182,9 @@ The generation pins the theme. Runtime changes are previews.
   spec (`base0A`, uppercase hex digit). Values are bare lowercase hex. Base24
   adds `base10`..`base17`.
 - Open: IPC transport, change notifications, and accent fields.
-- Planned with the Home Manager module: font previews. A preview can only
-  pick from installed fonts, so the module will install a
-  `programs.plywood.fonts.candidates` list, and pinning a font sets Stylix's
-  font.
+- `fonts` is omitted when no role is set, and unset roles are omitted, so
+  states without fonts keep the earlier format. Fonts are family names
+  only; sizes stay in Nix.
 
 ## Home Manager module
 
@@ -175,18 +194,29 @@ The generation pins the theme. Runtime changes are previews.
 - `appearance.{polarity,dark,light}`, `statePath` (absolute string),
   `stateFile` (flake path, null until the first pin), `autoPin`,
   `schemeDirs` (default `${pkgs.base16-schemes}/share/themes`),
-  `targets.{kitty,btop}.enable` (default: the program's own `enable`), and
+  `targets.{kitty,btop}.enable` (default: the program's own `enable`),
+  `targets.gtk.enable` (default: `fonts.sansSerif` is set), and
   `stylix.enable` (default: whether the Stylix module is imported).
+- `fonts.{monospace,sansSerif,serif}` (`{ name, package }`, null when not
+  themed), `fonts.candidates` (list of the same), and
+  `fonts.sizes.applications` (default: Stylix's, else 11). All declared
+  fonts and candidates are installed, with `fonts.fontconfig.enable`.
 - Writes the manifest with explicit `renderedDir` and `previewPath`, so
   activation does not depend on XDG variables.
 - Activation runs after `linkGeneration` with the store manifest path. It is
   non-fatal: a failure prints a warning. As a NixOS module, Home Manager
   activates at boot. Standalone Home Manager does not, so only there a
   `plywood-login` user service runs the same command at login
-  (`submoduleSupport.enable` tells the two apart). Unchanged outputs are not rewritten or reloaded, so repeat
-  runs are cheap.
-- kitty: `include <renderedDir>/kitty.conf` appended with `mkAfter`. kitty
-  logs and ignores a missing include.
+  (`submoduleSupport.enable` tells the two apart). Unchanged outputs are
+  not rewritten or reloaded, so repeat runs are cheap.
+- kitty: `include <renderedDir>/kitty.conf` appended with `mkAfter`, then
+  `kitty-font.conf` when `fonts.monospace` is set, so it overrides Stylix's
+  `font_family`. Stylix keeps `font_size`. kitty logs and ignores a missing
+  include.
+- GTK: the `gtk-font` target runs `dconf write` on `font-name`, the key
+  Home Manager's `gtk.font` (and so Stylix) sets at activation. Without a
+  session bus (boot activation) the write fails silently; Stylix's GTK
+  target then still sets the pinned font.
 - btop: `~/.config/btop/themes/plywood.theme` links out of the store to the
   rendered file, and `color_theme = "plywood"`. btop only reads themes from
   its themes folders.
@@ -196,6 +226,15 @@ The generation pins the theme. Runtime changes are previews.
   themes, so Stylix keeps their fonts and opacity. This needs a Stylix
   version whose targets use `mkTarget`. Stylix options are only set under
   `optionalAttrs (options ? stylix)`, so the module works without Stylix.
+- Stylix fonts: for each declared role, `stylix.fonts.<role>` gets the
+  pinned font with its package, looked up among the declared fonts and
+  candidates. A pinned font missing from both falls back to the declared
+  font with an evaluation warning, as in plywood-core. These are
+  normal-priority definitions, so users declare fonts in
+  `programs.plywood.fonts`, not in Home Manager's `stylix.fonts`.
+  NixOS-level Stylix fonts (`followSystem`) are defaults and yield.
+  `lib.stylixFromState` does not carry fonts, since a state has no
+  packages.
 - When Stylix gets the declared scheme (no `stateFile`), a scheme missing
   from `schemeDirs` fails evaluation. Finding it reads `base16-schemes` at
   eval time, as Stylix's own `base16Scheme` path does.
@@ -209,9 +248,16 @@ The generation pins the theme. Runtime changes are previews.
   `scheme-slug`, `scheme-system`, `scheme-variant`,
   `scheme-is-light-variant`. Only `{{var}}`, `{{{var}}}`, and comments work.
   Sections fail with an error, as do unknown variables.
+- Plywood adds font variables: `font-monospace`, `font-sans-serif`,
+  `font-serif` (only for set roles), and `font-size-applications`.
+- Built-in default reload arguments are templates too, with the same
+  variables. A `reload` from the manifest runs as written.
 - Built-in test targets: `kitty` (`kitty.conf`, no reload: kitty watches
-  its config), `btop` (`btop.theme`, reload
-  `pkill -USR2 -x btop`), and `palette-json` (`palette.json`).
+  its config), `kitty-font` (`kitty-font.conf`, `font_family`), `btop`
+  (`btop.theme`, reload `pkill -USR2 -x btop`), `gtk-font`
+  (`gtk-font.txt` records the value; reload `dconf write
+  /org/gnome/desktop/interface/font-name`), and `palette-json`
+  (`palette.json`).
 - Initial scope stays at the 6–8 live targets from the concept: Screws,
   Niri, GTK 3/4 + XDG portal, one terminal, one editor, Qt (`qt6ct`), and
   `btop`. Do not add static targets (SDDM, Plymouth, Firefox, GRUB).

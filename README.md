@@ -24,10 +24,10 @@ base for static targets.
 
 ## Status
 
-Prototype. `apply`, `polarity`, `pin`, `reset`, `status`, `scheme list`,
-and `target list` work with three test targets: `kitty`, `btop`, and
-`palette-json`. The Home Manager module themes kitty and btop and feeds
-Stylix. The daemon and IPC are not built yet. See
+Prototype. `apply`, `polarity`, `font`, `pin`, `reset`, `status`,
+`scheme list`, and `target list` work with a few test targets: `kitty`,
+`kitty-font`, `btop`, `gtk-font`, and `palette-json`. The Home Manager
+module themes kitty, btop, and the GTK UI font, and feeds Stylix. The daemon and IPC are not built yet. See
 [`docs/concept.md`](docs/concept.md) for the design.
 
 ## Architecture
@@ -65,6 +65,26 @@ programs.plywood = {
 };
 ```
 
+To preview fonts, declare them here instead of in `stylix.fonts`, and list
+the other fonts you want to try. Previews can only pick installed fonts, so
+Plywood installs them all:
+
+```nix
+programs.plywood.fonts = {
+  monospace = { name = "JetBrainsMono Nerd Font"; package = pkgs.nerd-fonts.jetbrains-mono; };
+  sansSerif = { name = "Inter"; package = pkgs.inter; };
+  candidates = [
+    { name = "Iosevka"; package = pkgs.iosevka; }
+    { name = "IBM Plex Sans"; package = pkgs.ibm-plex; }
+  ];
+};
+```
+
+Plywood themes only the roles you declare: kitty's `font_family` for
+`monospace`, and GTK's `font-name` (through dconf) for `sansSerif`. Sizes
+stay with Stylix. A pinned font sets `stylix.fonts.<role>`, so Stylix
+applies it everywhere else on the next rebuild.
+
 Kitty and btop are themed when `programs.kitty` or `programs.btop` is
 enabled. With Stylix imported, Plywood sets `stylix.base16Scheme` and
 `stylix.polarity` from the pinned theme and turns off Stylix colors for the
@@ -81,6 +101,8 @@ stylix = plywood.lib.stylixFromState ./plywood/theme-state.json // { enable = tr
 plywood apply [SCHEME]           # preview; slug or .yaml path; none = re-apply
 plywood polarity toggle          # preview the declared dark <-> light scheme
 plywood polarity set <dark|light>
+plywood font list                # fonts a preview may pick
+plywood font set <monospace|sans-serif|serif> <NAME>
 plywood pin                      # record the theme on screen in your config repo
 plywood reset                    # drop the preview, back to the pinned theme
 plywood status [--json]
