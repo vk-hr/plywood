@@ -253,6 +253,26 @@ fn lists_schemes_and_targets() {
 }
 
 #[test]
+fn closed_stdout_exits_quietly() {
+    let fx = Fixture::new("pipe");
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let out = Command::new(env!("CARGO_BIN_EXE_plywood"))
+        .arg("--manifest")
+        .arg(fx.dir.join("manifest.json"))
+        .args(["scheme", "list"])
+        .stdout(writer)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        out.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
 fn unknown_scheme_fails_without_writing_state() {
     let fx = Fixture::new("unknown");
     let out = fx.run(&["apply", "nope"]);

@@ -1,7 +1,9 @@
 //! `plywood` command-line entry point. Every layer is a subcommand.
 
+use std::fmt;
+use std::io::{self, Write};
 use std::path::PathBuf;
-use std::process::ExitCode;
+use std::process::{self, ExitCode};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use plywood_core::engine::{self, Request, Source};
@@ -12,6 +14,25 @@ use plywood_core::target::TemplateSource;
 use plywood_core::{Error, Result};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::filter::LevelFilter;
+
+/// Like `println!`, but a closed pipe (`plywood scheme list | head`) ends
+/// the process quietly instead of panicking.
+macro_rules! outln {
+    ($($arg:tt)*) => {
+        write_stdout(format_args!("{}\n", format_args!($($arg)*)))
+    };
+}
+
+fn write_stdout(args: fmt::Arguments) {
+    match io::stdout().lock().write_fmt(args) {
+        Ok(()) => {}
+        Err(err) if err.kind() == io::ErrorKind::BrokenPipe => process::exit(0),
+        Err(err) => {
+            eprintln!("plywood: stdout: {err}");
+            process::exit(1);
+        }
+    }
+}
 
 /// Live theming daemon and CLI for NixOS and Home Manager.
 #[derive(Debug, Parser)]
@@ -140,7 +161,7 @@ fn run(cli: Cli) -> Result<ExitCode> {
         } => {
             let manifest = load_manifest(cli.manifest)?;
             for slug in scheme::list(&manifest.scheme_dirs)? {
-                println!("{slug}");
+                outln!("{slug}");
             }
             return Ok(ExitCode::SUCCESS);
         }
@@ -168,7 +189,7 @@ fn load_manifest(path: Option<PathBuf>) -> Result<Manifest> {
 fn apply(manifest: &Manifest, request: &Request) -> Result<ExitCode> {
     let outcome = engine::apply(manifest, request)?;
     let total = manifest.targets.len();
-    println!(
+    outln!(
         "applied {} ({}, {}): updated {}/{total} targets, started {} reloads",
         outcome.state.scheme,
         outcome.state.polarity,
@@ -190,12 +211,12 @@ fn pin(manifest: &Manifest) -> Result<ExitCode> {
     let (state, changed) = engine::pin(manifest)?;
     let path = manifest.state_path.display();
     if changed {
-        println!(
+        outln!(
             "pinned {} to {path}; rebuild to make it part of the generation",
             state.scheme
         );
     } else {
-        println!("{path} already holds {}", state.scheme);
+        outln!("{path} already holds {}", state.scheme);
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -204,12 +225,12 @@ fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
     let current = engine::current_state(manifest)?;
     let state = &current.state;
     if json {
-        print!("{}", state.to_json());
+        write_stdout(format_args!("{}", state.to_json()));
         return Ok(ExitCode::SUCCESS);
     }
-    println!("scheme:   {} ({})", state.scheme, state.name);
-    println!("polarity: {}", state.polarity);
-    println!("system:   {}", state.system.as_str());
+    outln!("scheme:   {} ({})", state.scheme, state.name);
+    outln!("polarity: {}", state.polarity);
+    outln!("system:   {}", state.system.as_str());
     let source = match (current.source, &manifest.pinned_state) {
         (Source::Preview, _) => format!(
             "preview at {} (`plywood pin` keeps it, `plywood reset` drops it)",
@@ -218,17 +239,17 @@ fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
         (Source::Pinned, Some(path)) => format!("pinned by this generation ({})", path.display()),
         _ => "declared appearance".to_string(),
     };
-    println!("source:   {source}");
+    outln!("source:   {source}");
     let repo = match ThemeState::load(&manifest.state_path) {
         Ok(Some(saved)) if saved == *state => "holds this state",
         Ok(Some(_)) => "holds another state",
         Ok(None) => "not written yet",
         Err(_) => "unreadable",
     };
-    println!("repo:     {} ({repo})", manifest.state_path.display());
-    println!("rendered: {}", manifest.rendered_dir().display());
+    outln!("repo:     {} ({repo})", manifest.state_path.display());
+    outln!("rendered: {}", manifest.rendered_dir().display());
     let names: Vec<_> = manifest.targets.iter().map(|t| t.name.as_str()).collect();
-    println!("targets:  {}", names.join(", "));
+    outln!("targets:  {}", names.join(", "));
     Ok(ExitCode::SUCCESS)
 }
 
@@ -243,7 +264,7 @@ fn list_targets(manifest: &Manifest) -> Result<ExitCode> {
         } else {
             target.reload.join(" ")
         };
-        println!(
+        outln!(
             "{}\t{}\t{template}\treload: {reload}",
             target.name,
             target.output.display()
