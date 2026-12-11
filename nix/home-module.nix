@@ -25,6 +25,22 @@ let
   gtkImport = ''@import url("${renderedDir}/gtk.css");'';
   qtScheme = "${config.xdg.configHome}/qt6ct/colors/plywood.conf";
 
+  # Default output of each built-in. A custom target that reuses one fails
+  # at load, and the daemon service would then restart forever.
+  builtinOutput = {
+    kitty = "kitty.conf";
+    kitty-font = "kitty-font.conf";
+    btop = "btop.theme";
+    gtk = "gtk.css";
+    gtk-scheme = "gtk-scheme.txt";
+    gtk-accent = "gtk-accent.txt";
+    gtk-font = "gtk-font.txt";
+    qt = "qt6ct-colors.conf";
+    niri = "niri.kdl";
+    zed = "zed.json";
+    screws = "screws.json";
+  };
+
   templateFile =
     name: spec:
     if builtins.isPath spec.template then
@@ -310,6 +326,13 @@ in
               == [ ];
             message = "A programs.plywood.targets.custom name collides with a built-in target.";
           }
+          {
+            assertion =
+              lib.intersectLists (map (spec: spec.output) (lib.attrValues cfg.targets.custom)) (
+                map (target: builtinOutput.${target.name}) builtinTargets
+              ) == [ ];
+            message = "A programs.plywood.targets.custom output collides with a built-in target.";
+          }
         ];
 
         # Previews can only pick installed fonts.
@@ -400,6 +423,29 @@ in
         xdg.configFile."qt6ct/colors/plywood.conf".source =
           config.lib.file.mkOutOfStoreSymlink "${renderedDir}/qt6ct-colors.conf";
       })
+
+      # Disabling Stylix's Qt target also drops its font and icon lines.
+      # Copy those across so only the palette changes hands.
+      (lib.optionalAttrs (options ? stylix) (
+        lib.mkIf (cfg.targets.qt.enable && cfg.stylix.enable) {
+          qt.qt6ctSettings = {
+            Appearance.icon_theme =
+              if config.stylix.polarity == "dark" then config.stylix.icons.dark else config.stylix.icons.light;
+            Fonts = lib.filterAttrs (_: value: value != null) {
+              fixed =
+                if config.stylix.fonts.monospace == null then
+                  null
+                else
+                  ''"${config.stylix.fonts.monospace.name},${toString config.stylix.fonts.sizes.applications}"'';
+              general =
+                if config.stylix.fonts.sansSerif == null then
+                  null
+                else
+                  ''"${config.stylix.fonts.sansSerif.name},${toString config.stylix.fonts.sizes.applications}"'';
+            };
+          };
+        }
+      ))
 
       (lib.optionalAttrs (options ? stylix) (
         lib.mkIf cfg.stylix.enable {

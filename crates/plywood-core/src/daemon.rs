@@ -39,17 +39,33 @@ pub fn run(manifest_path: &Path) -> Result<()> {
         stop: AtomicBool::new(false),
     });
     tracing::info!(socket = %path.display(), "daemon listening");
+    let mut threads = Vec::new();
     loop {
         let (stream, _) = listener.accept().map_err(io_error(&path))?;
-        if state.stop.load(Ordering::Relaxed) {
+        if state.stop.load(Ordering::Acquire) {
             break;
         }
         let state = Arc::clone(&state);
-        std::thread::spawn(move || {
+        threads.push(std::thread::spawn(move || {
             if let Err(err) = serve(stream, &state) {
                 tracing::warn!(error = %err, "client request failed");
             }
-        });
+        }));
+    }
+    drop(listener);
+    // Closing subscriber sockets unblocks their reads. Joining first would
+    // wait for those reads, and the clients wait for this process to exit.
+    {
+        let mut subs = state
+            .subscribers
+            .lock()
+            .unwrap_or_else(|err| err.into_inner());
+        for (_, stream) in subs.drain(..) {
+            let _ = stream.shutdown(std::net::Shutdown::Both);
+        }
+    }
+    for thread in threads {
+        let _ = thread.join();
     }
     let _ = std::fs::remove_file(&path);
     Ok(())
@@ -58,7 +74,10 @@ pub fn run(manifest_path: &Path) -> Result<()> {
 fn bind(path: &Path) -> Result<UnixListener> {
     if let Some(dir) = path.parent()
         && !dir.as_os_str().is_empty()
+        && !dir.exists()
     {
+        // Only a directory this call creates. Chmod of an existing parent
+        // (`/tmp`, `$HOME`) would fail or, as root, strip the sticky bit.
         std::fs::create_dir_all(dir).map_err(io_error(dir))?;
         let mut perms = std::fs::metadata(dir).map_err(io_error(dir))?.permissions();
         perms.set_mode(0o700);
@@ -67,8 +86,15 @@ fn bind(path: &Path) -> Result<UnixListener> {
     if path.exists() {
         match UnixStream::connect(path) {
             Ok(_) => return Err(Error::DaemonRunning),
-            Err(_) => {
+            Err(err) if err.kind() == std::io::ErrorKind::ConnectionRefused => {
                 let _ = std::fs::remove_file(path);
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(source) => {
+                return Err(Error::Io {
+                    path: path.to_path_buf(),
+                    source,
+                });
             }
         }
     }
@@ -100,7 +126,7 @@ fn serve(stream: UnixStream, state: &State) -> Result<()> {
         }
     };
     if matches!(message.call, Call::Shutdown) {
-        state.stop.store(true, Ordering::Relaxed);
+        state.stop.store(true, Ordering::Release);
         reply(
             &stream,
             message.id,
@@ -171,8 +197,14 @@ fn apply_value(request: &Request, outcome: &engine::Outcome, total: usize) -> se
 }
 
 fn subscribe(stream: UnixStream, message: Message, state: &State) -> Result<()> {
+    // `serve` set a 30s read timeout for the request line. A subscriber
+    // waits until the client disconnects, so that timeout must not stay.
+    // `O_NONBLOCK` is shared by `dup`, so event writes use a send timeout
+    // instead of making the subscriber's read return `WouldBlock`.
+    let _ = stream.set_read_timeout(None);
     let id = state.next_sub.fetch_add(1, Ordering::Relaxed);
     let writer = stream.try_clone().map_err(io_error(&ipc::socket_path()))?;
+    let _ = writer.set_write_timeout(Some(Duration::from_millis(200)));
     state
         .subscribers
         .lock()
@@ -205,10 +237,7 @@ fn notify(state: &State, change: &Change) {
         .subscribers
         .lock()
         .unwrap_or_else(|err| err.into_inner());
-    subs.retain_mut(|(_, stream)| {
-        let _ = stream.set_nonblocking(true);
-        write_all(stream, line.as_bytes())
-    });
+    subs.retain_mut(|(_, stream)| write_all(stream, line.as_bytes()));
 }
 
 fn write_all(stream: &mut UnixStream, mut bytes: &[u8]) -> bool {

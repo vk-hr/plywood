@@ -369,6 +369,8 @@ The generation pins the theme. Runtime changes are previews.
   a theme named "Plywood" from tinted-zed's base16 template, MIT; no default
   reload), `screws` (`screws.json`, `theme-json`; reload `screws ctl theme
   reload`), and `palette-json` (`palette.json`).
+- Enabling the Qt target turns off Stylix's Qt target, which uses Kvantum,
+  and copies Stylix's fonts and icon theme into `qt6ct.conf`.
 - Initial scope stays at the 6–8 live targets from the concept: Screws,
   Niri, GTK 3/4 + XDG portal, one terminal, one editor, Qt (`qt6ct`), and
   `btop`. Do not add static targets (SDDM, Plymouth, Firefox, GRUB).

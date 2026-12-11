@@ -167,6 +167,34 @@ let
       live.qt.qt6ctSettings.Appearance.color_scheme_path
       == "/home/test/.config/qt6ct/colors/plywood.conf";
     "qt uses Fusion so the palette applies" = live.qt.style.name == "Fusion";
+    "qt keeps the pinned Stylix fonts" =
+      let
+        qtStyled = evalHome [
+          stylix.homeModules.stylix
+          {
+            stylix.enable = true;
+            stylix.enableReleaseChecks = false;
+            programs.plywood = {
+              stateFile = ./theme-state.json;
+              targets.qt.enable = true;
+              fonts = {
+                monospace = {
+                  name = "DejaVu Sans Mono";
+                  package = pkgs.dejavu_fonts;
+                };
+                candidates = [
+                  {
+                    name = "Liberation Mono";
+                    package = pkgs.liberation_ttf;
+                  }
+                ];
+              };
+            };
+          }
+        ];
+      in
+      qtStyled.qt.qt6ctSettings.Fonts.fixed
+      == ''"Liberation Mono,${toString qtStyled.stylix.fonts.sizes.applications}"'';
   };
   failed = lib.attrNames (lib.filterAttrs (_: ok: !ok) expectations);
 in

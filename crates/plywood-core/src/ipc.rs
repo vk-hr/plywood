@@ -277,6 +277,8 @@ pub fn each_line(manifest: &Path, mut on_line: impl FnMut(&str)) -> Result<()> {
     };
     write_json(&stream, &message, &path)?;
     let mut reader = BufReader::new(stream);
+    // The handshake uses the 30s timeout. Events may be minutes apart.
+    let mut saw_ack = false;
     loop {
         let mut line = String::new();
         let n = reader.read_line(&mut line).map_err(|source| Error::Io {
@@ -287,6 +289,10 @@ pub fn each_line(manifest: &Path, mut on_line: impl FnMut(&str)) -> Result<()> {
             break;
         }
         on_line(line.trim_end());
+        if !saw_ack {
+            saw_ack = true;
+            let _ = reader.get_ref().set_read_timeout(None);
+        }
     }
     Ok(())
 }
