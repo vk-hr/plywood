@@ -52,39 +52,46 @@ let
   '';
 in
 {
+  # A constant. Reading `config.programs.spicetify.enable` here recurses:
+  # that value is merged with the `programs.spicetify` definition below,
+  # whose condition is this option.
   options.programs.plywood.targets.spicetify.enable = lib.mkOption {
     type = lib.types.bool;
-    default = if hasSpicetify then config.programs.spicetify.enable else false;
-    defaultText = lib.literalExpression "config.programs.spicetify.enable or false";
+    default = hasSpicetify;
+    defaultText = lib.literalExpression "true when programs.spicetify exists";
     description = ''
       Theme Spicetify with a scheme named `base`. A preview copies the
       rendered `color.ini` into Spicetify's themes folder and runs
       `spicetify apply`, which restarts Spotify. Needs the spicetify-nix
-      module. Opt in with that module.
+      module. On when that module is imported; the theme is applied only
+      while `programs.spicetify.enable` is set.
     '';
   };
 
-  config = lib.mkIf (cfg.enable && target.enable) (
-    lib.mkMerge [
-      {
-        programs.plywood.internal.targets = [
-          {
-            name = "spicetify";
-            output = "spicetify.ini";
-            reload = [
-              apply
-              "${cfg.renderedDir}/spicetify.ini"
-            ];
-          }
-        ];
-      }
+  config = lib.mkMerge [
+    (lib.mkIf (cfg.enable && target.enable) {
+      programs.plywood.internal.targets = [
+        {
+          name = "spicetify";
+          output = "spicetify.ini";
+          reload = [
+            apply
+            "${cfg.renderedDir}/spicetify.ini"
+          ];
+        }
+      ];
+    })
 
-      # The attribute must be absent when the module is not imported. An
-      # `mkIf` still defines the option, and evaluation fails.
-      (lib.optionalAttrs (hasSpicetify && palette != null) {
-        programs.spicetify = {
-          colorScheme = "base";
-          theme = {
+    # Nested assignments, not `programs.spicetify = { ... }`. Assigning the
+    # parent makes `programs.spicetify.enable` depend on this target.
+    # The attribute must be absent when the module is not imported.
+    (lib.optionalAttrs (hasSpicetify && palette != null) {
+      programs.spicetify.colorScheme = lib.mkIf (
+        cfg.enable && target.enable && config.programs.spicetify.enable
+      ) "base";
+      programs.spicetify.theme =
+        lib.mkIf (cfg.enable && target.enable && config.programs.spicetify.enable)
+          {
             name = "plywood";
             src = pkgs.writeTextFile {
               name = "plywood-spicetify-color.ini";
@@ -93,12 +100,12 @@ in
             };
             sidebarConfig = false;
           };
-        };
-      })
+    })
 
-      (lib.optionalAttrs (options ? stylix && hasSpicetify) (
-        lib.mkIf cfg.stylix.enable { stylix.targets.spicetify.enable = lib.mkDefault false; }
-      ))
-    ]
-  );
+    (lib.optionalAttrs (options ? stylix && hasSpicetify) (
+      lib.mkIf (cfg.enable && target.enable && cfg.stylix.enable) {
+        stylix.targets.spicetify.enable = lib.mkDefault false;
+      }
+    ))
+  ];
 }
