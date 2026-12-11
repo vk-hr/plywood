@@ -150,7 +150,7 @@ in
       };
       zed.enable = lib.mkOption {
         type = lib.types.bool;
-        default = config.programs.zed-editor.enable;
+        default = config.programs.zed-editor.enable or false;
         defaultText = lib.literalExpression "config.programs.zed-editor.enable";
         description = "Theme Zed with a live-reloading theme named Plywood.";
       };
@@ -233,7 +233,8 @@ in
       })
 
       (lib.mkIf cfg.targets.zed.enable {
-        programs.zed-editor.userSettings.theme = "Plywood";
+        # A default, so a theme the user sets wins without a conflict.
+        programs.zed-editor.userSettings.theme = lib.mkDefault "Plywood";
         xdg.configFile."zed/themes/plywood.json".source =
           config.lib.file.mkOutOfStoreSymlink "${renderedDir}/zed.json";
       })
@@ -243,7 +244,7 @@ in
           stylix = resolved.stylix // {
             targets.kitty.colors.enable = lib.mkIf cfg.targets.kitty.enable false;
             targets.btop.colors.enable = lib.mkIf cfg.targets.btop.enable false;
-            targets.zed.colors.enable = lib.mkIf cfg.targets.zed.enable false;
+            targets.zed.colors.enable = lib.mkIf cfg.targets.zed.enable (lib.mkDefault false);
           };
         }
       ))

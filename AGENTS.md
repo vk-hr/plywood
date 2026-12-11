@@ -236,8 +236,8 @@ The generation pins the theme. Runtime changes are previews.
 - niri: no wiring. The user adds `include optional=true
   "<renderedDir>/niri.kdl"` at the end of the niri config. niri watches
   included files.
-- Screws: `<renderedDir>/screws.json`; Screws' own module points at it. See
-  `docs/screws-migration.md` (untracked draft).
+- Screws: `<renderedDir>/screws.json`; Screws' own module points at it
+  once Screws reads Plywood's schema (see the Screws contract below).
 - Stylix: sets `base16Scheme` (from the state file via `nix/lib.nix`, or the
   declared scheme's YAML path) and `polarity`, and sets
   `stylix.targets.<target>.colors.enable = false` for targets Plywood
@@ -274,7 +274,8 @@ The generation pins the theme. Runtime changes are previews.
   these Stylix options.
 - With Home Manager as a NixOS module, adds a shared module that sets the
   same four options as `mkDefault` in each user's `programs.plywood`, if
-  the user imports the Home Manager module. Its check of `options` sits
+  the user imports the Home Manager module. A user's own value replaces
+  the shared one; lists such as `fonts.candidates` do not merge. Its check of `options` sits
   under `config`, or the module's shape would recurse.
 
 ## Templates and targets
@@ -399,6 +400,10 @@ differs from Plywood's:
 - The hook passes no scheme. It gets `SCREWS_THEME_STATE`,
   `SCREWS_POLARITY`, `SCREWS_ACCENT`, and `SCREWS_SCHEME`, with stdio set to
   null, and Screws waits for it to exit.
+
+The `screws` target writes Plywood's schema, not this one, so Screws gets
+nothing useful from it until Screws reads Plywood's schema (migration in
+progress in the Screws repo, branch `plywood-migration`).
 
 Bare `plywood apply` re-applies the state on screen. It does not read
 Screws' file, so the hook does not sync Screws' changes into Plywood. Until
