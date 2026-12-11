@@ -92,7 +92,12 @@ daemon exists, the CLI should go through IPC when a daemon is running.
   "autoPin": false,
   "renderedDir": "/home/me/.cache/plywood/rendered",
   "schemeDirs": ["/nix/store/...-base16-schemes/share/themes"],
-  "appearance": { "polarity": "dark", "dark": "gruvbox-dark-hard", "light": "gruvbox-light-hard", "accent": "blue" },
+  "appearance": {
+    "polarity": "dark",
+    "dark": "gruvbox-dark-hard",
+    "light": "gruvbox-light-hard",
+    "accent": "blue"
+  },
   "semantic": { "roles": { "border": "base02" }, "hues": { "red": "base12" } },
   "fonts": {
     "monospace": "JetBrainsMono Nerd Font",
@@ -103,7 +108,11 @@ daemon exists, the CLI should go through IPC when a daemon is running.
   "targets": [
     { "name": "kitty" },
     { "name": "btop", "output": "btop.theme" },
-    { "name": "custom", "template": "/path/to/custom.mustache", "reload": ["pkill", "-USR1", "foo"] }
+    {
+      "name": "custom",
+      "template": "/path/to/custom.mustache",
+      "reload": ["pkill", "-USR1", "foo"]
+    }
   ]
 }
 ```
@@ -250,8 +259,8 @@ The generation pins the theme. Runtime changes are previews.
   creates it, Zed needs one restart (seen on a real system).
 - niri: no wiring. The user adds `include optional=true
   "<renderedDir>/niri.kdl"` at the end of the niri config. niri watches
-  included files. Colors follow niri-flake's Stylix target through roles
-  (active `accent`, inactive `border`).
+  included files. Active rings and borders use `accent`, inactive ones
+  `selection` (niri-flake's Stylix target uses base03 there).
 - Screws: `<renderedDir>/screws.json`; Screws' own module points at it
   once Screws reads Plywood's schema (see the Screws contract below).
 - Stylix: sets `base16Scheme` (from the state file via `nix/lib.nix`, or the
@@ -322,8 +331,9 @@ The generation pins the theme. Runtime changes are previews.
 - Built-in templates use hues for every `base08`..`base0F`, and roles only
   where the app field means that role and its default key matches the
   original template, so output with the `blue` accent and no remaps is
-  unchanged. Zed's borders stay
-  `base02` (tinted-zed's choice), not `border`.
+  unchanged. Exceptions: niri's inactive color is `selection` (base02,
+  was base03), and Zed's borders stay `base02` (tinted-zed's choice), not
+  `border`.
 - Built-in default reload arguments are templates too, with the same
   variables. A `reload` from the manifest runs as written.
 - `state-json` holds the theme on screen in the state schema. `theme-json`
@@ -364,19 +374,19 @@ Known fits (verify the version and process name when adding the target).
 On NixOS, wrapped programs run as `.<name>-wrapped`, so `pkill -x <name>`
 misses them; check with `ps -o comm=` on a real system:
 
-| App | Reload | Precedent |
-|---|---|---|
-| Screws | `screws ctl theme reload` | Screws' own ctl |
-| kitty | none (`auto_reload_config`, kitty >= 0.47.1) | kitty docs |
-| Ghostty | `pkill -USR2 -x ghostty` | Omarchy, Noctalia |
-| Alacritty | none (`live_config_reload`) | Omarchy (`touch` config) |
-| Helix | `pkill -USR1 -x hx` (Helix >= 22.12) | Helix docs |
-| btop | `pkill -USR2 -x btop` (btop >= 1.3.1) | Omarchy, Caelestia |
-| GTK | `gsettings ... color-scheme prefer-dark/light` | Caelestia, Noctalia |
-| Qt (`qt6ct`) | none; apps pick it up on restart | Caelestia, Noctalia |
-| niri | none (included files are watched, niri >= 25.11) | niri docs |
-| Zed | `touch -h` the themes entry (themes folder is watched) | Zed source |
-| Foot, Neovim | not decided; research before adding | |
+| App          | Reload                                                 | Precedent                |
+| ------------ | ------------------------------------------------------ | ------------------------ |
+| Screws       | `screws ctl theme reload`                              | Screws' own ctl          |
+| kitty        | none (`auto_reload_config`, kitty >= 0.47.1)           | kitty docs               |
+| Ghostty      | `pkill -USR2 -x ghostty`                               | Omarchy, Noctalia        |
+| Alacritty    | none (`live_config_reload`)                            | Omarchy (`touch` config) |
+| Helix        | `pkill -USR1 -x hx` (Helix >= 22.12)                   | Helix docs               |
+| btop         | `pkill -USR2 -x btop` (btop >= 1.3.1)                  | Omarchy, Caelestia       |
+| GTK          | `gsettings ... color-scheme prefer-dark/light`         | Caelestia, Noctalia      |
+| Qt (`qt6ct`) | none; apps pick it up on restart                       | Caelestia, Noctalia      |
+| niri         | none (included files are watched, niri >= 25.11)       | niri docs                |
+| Zed          | `touch -h` the themes entry (themes folder is watched) | Zed source               |
+| Foot, Neovim | not decided; research before adding                    |                          |
 
 Do not edit users' config files in place (Noctalia's `sed` approach). The
 Home Manager module wires includes once.
