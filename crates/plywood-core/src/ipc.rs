@@ -263,7 +263,15 @@ pub fn send_line(line: &str) -> Result<String> {
 }
 
 /// Subscribes and calls `on_line` for each line, including the ack.
-pub fn each_line(manifest: &Path, mut on_line: impl FnMut(&str)) -> Result<()> {
+/// A callback error stops the loop, so a closed stdout pipe ends the
+/// subscription instead of spinning on a dead pipe.
+pub fn each_line<E>(
+    manifest: &Path,
+    mut on_line: impl FnMut(&str) -> std::result::Result<(), E>,
+) -> std::result::Result<(), E>
+where
+    E: From<Error>,
+{
     let path = socket_path();
     let stream = UnixStream::connect(&path).map_err(|source| Error::Io {
         path: path.clone(),
@@ -288,7 +296,7 @@ pub fn each_line(manifest: &Path, mut on_line: impl FnMut(&str)) -> Result<()> {
         if n == 0 {
             break;
         }
-        on_line(line.trim_end());
+        on_line(line.trim_end())?;
         if !saw_ack {
             saw_ack = true;
             let _ = reader.get_ref().set_read_timeout(None);

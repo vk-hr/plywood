@@ -1,5 +1,6 @@
 //! `plywood` command-line entry point. Every layer is a subcommand.
 
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -14,7 +15,7 @@ use plywood_core::scheme::{self, Polarity};
 use plywood_core::semantic::Hue;
 use plywood_core::state::ThemeState;
 use plywood_core::target::TemplateSource;
-use plywood_core::{Error, Result};
+use plywood_core::{Error, Result as CoreResult};
 use tracing_subscriber::EnvFilter;
 use tracing_subscriber::filter::LevelFilter;
 
@@ -201,8 +202,15 @@ enum IpcAction {
 fn main() -> ExitCode {
     init_tracing();
     let cli = Cli::parse();
-    match run(cli) {
+    // Nothing else writes to stdout, so one lock covers the whole run.
+    let mut out = io::stdout().lock();
+    let result = run(cli, &mut out).and_then(|code| {
+        out.flush()?;
+        Ok(code)
+    });
+    match result {
         Ok(code) => code,
+        Err(err) if err.is_broken_pipe() => ExitCode::SUCCESS,
         Err(err) => {
             eprintln!("plywood: {err}");
             ExitCode::FAILURE
@@ -210,7 +218,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> Result<ExitCode> {
+fn run(cli: Cli, out: &mut impl Write) -> output::Result<ExitCode> {
     tracing::debug!(command = ?cli.command, "dispatching");
     let path = manifest_path(cli.manifest);
     match cli.command {
@@ -220,34 +228,34 @@ fn run(cli: Cli) -> Result<ExitCode> {
         }
         Command::Ipc {
             action: IpcAction::Send { request },
-        } => ipc_send(&path, &request),
+        } => ipc_send(out, &path, &request),
         Command::Ipc {
             action: IpcAction::Subscribe,
-        } => subscribe(&path),
+        } => subscribe(out, &path),
         Command::Font {
             action: FontAction::List,
-        } => list_fonts(&Manifest::load(&path)?),
+        } => list_fonts(out, &Manifest::load(&path)?),
         Command::Scheme {
             action: SchemeAction::List,
         } => {
             for slug in scheme::list(&Manifest::load(&path)?.scheme_dirs)? {
-                outln!("{slug}");
+                writeln!(out, "{slug}")?;
             }
             Ok(ExitCode::SUCCESS)
         }
         Command::Target {
             action: TargetAction::List,
-        } => list_targets(&Manifest::load(&path)?),
-        Command::Status { json } => status(&Manifest::load(&path)?, json),
-        Command::Pin => pin(&path, &Manifest::load(&path)?),
+        } => list_targets(out, &Manifest::load(&path)?),
+        Command::Status { json } => status(out, &Manifest::load(&path)?, json),
+        Command::Pin => pin(out, &path, &Manifest::load(&path)?),
         command => {
             let request = request_of(command)?;
-            mutate(&path, &Manifest::load(&path)?, &request)
+            mutate(out, &path, &Manifest::load(&path)?, &request)
         }
     }
 }
 
-fn request_of(command: Command) -> Result<Request> {
+fn request_of(command: Command) -> CoreResult<Request> {
     Ok(match command {
         Command::Apply { scheme } => scheme.map_or(Request::Current, Request::Scheme),
         Command::Polarity {
@@ -275,7 +283,7 @@ fn request_of(command: Command) -> Result<Request> {
 
 /// Absolute path. An existing relative path is canonicalized; a missing one
 /// must already be absolute, so a later pin does not depend on the cwd.
-fn wallpaper_path(path: &Path) -> Result<String> {
+fn wallpaper_path(path: &Path) -> CoreResult<String> {
     let absolute = if path.is_absolute() {
         path.to_path_buf()
     } else if path.exists() {
@@ -303,38 +311,44 @@ fn manifest_path(path: Option<PathBuf>) -> PathBuf {
 
 /// Uses the daemon when one is listening, so subscribers see the change.
 /// Otherwise runs the engine in this process.
-fn mutate(path: &Path, manifest: &Manifest, request: &Request) -> Result<ExitCode> {
+fn mutate(
+    out: &mut impl Write,
+    path: &Path,
+    manifest: &Manifest,
+    request: &Request,
+) -> output::Result<ExitCode> {
     let call = ipc::call_of(request)?;
     match ipc::try_roundtrip(path, &call)? {
-        Some(reply) => Ok(print_apply(&reply.parse(path)?)),
+        Some(reply) => print_apply(out, &reply.parse(path)?),
         None => {
             let outcome = engine::apply(manifest, request)?;
             let result = ipc::apply_result(request, &outcome, manifest.targets.len());
-            Ok(print_apply(&result))
+            print_apply(out, &result)
         }
     }
 }
 
-fn print_apply(result: &ApplyResult) -> ExitCode {
+fn print_apply(out: &mut impl Write, result: &ApplyResult) -> output::Result<ExitCode> {
     let reloads = result.reloads_started;
-    outln!(
+    writeln!(
+        out,
         "applied {}: updated {}/{} targets, started {reloads} {}",
         result.what,
         result.updated,
         result.total,
         if reloads == 1 { "reload" } else { "reloads" },
-    );
+    )?;
     for err in &result.failures {
         eprintln!("plywood: {err}");
     }
-    if result.failures.is_empty() {
+    Ok(if result.failures.is_empty() {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
-    }
+    })
 }
 
-fn pin(path: &Path, manifest: &Manifest) -> Result<ExitCode> {
+fn pin(out: &mut impl Write, path: &Path, manifest: &Manifest) -> output::Result<ExitCode> {
     let result = match ipc::try_roundtrip(path, &ipc::Call::Pin)? {
         Some(reply) => reply.parse(path)?,
         None => {
@@ -346,43 +360,51 @@ fn pin(path: &Path, manifest: &Manifest) -> Result<ExitCode> {
             }
         }
     };
+    print_pin(out, &result)?;
+    Ok(ExitCode::SUCCESS)
+}
+
+fn print_pin(out: &mut impl Write, result: &PinResult) -> output::Result<()> {
     if result.changed {
-        outln!(
+        writeln!(
+            out,
             "pinned {} to {}; rebuild to make it part of the generation",
-            result.scheme,
-            result.path
-        );
+            result.scheme, result.path
+        )?;
     } else {
-        outln!("{} already holds {}", result.path, result.scheme);
+        writeln!(out, "{} already holds {}", result.path, result.scheme)?;
     }
-    Ok(ExitCode::SUCCESS)
+    Ok(())
 }
 
-fn ipc_send(manifest: &Path, request: &str) -> Result<ExitCode> {
+fn ipc_send(out: &mut impl Write, manifest: &Path, request: &str) -> output::Result<ExitCode> {
     let line = ipc::send_raw(manifest, request)?;
-    outln!("{line}");
+    writeln!(out, "{line}")?;
     Ok(ExitCode::SUCCESS)
 }
 
-fn subscribe(manifest: &Path) -> Result<ExitCode> {
-    ipc::each_line(manifest, |line| outln!("{line}"))?;
+/// `out` is line-buffered stdout, so each event shows up as it arrives.
+fn subscribe(out: &mut impl Write, manifest: &Path) -> output::Result<ExitCode> {
+    ipc::each_line(manifest, |line| {
+        writeln!(out, "{line}").map_err(output::Error::from)
+    })?;
     Ok(ExitCode::SUCCESS)
 }
 
-fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
+fn status(out: &mut impl Write, manifest: &Manifest, json: bool) -> output::Result<ExitCode> {
     let current = engine::current_state(manifest)?;
     let state = &current.state;
     if json {
-        output::write_stdout(format_args!("{}", state.to_json()));
+        write!(out, "{}", state.to_json())?;
         return Ok(ExitCode::SUCCESS);
     }
-    outln!("scheme:   {} ({})", state.scheme, state.name);
-    outln!("polarity: {}", state.polarity);
-    outln!("system:   {}", state.system.as_str());
+    writeln!(out, "scheme:   {} ({})", state.scheme, state.name)?;
+    writeln!(out, "polarity: {}", state.polarity)?;
+    writeln!(out, "system:   {}", state.system.as_str())?;
     let accent = state.accent.unwrap_or(manifest.appearance.accent);
-    outln!("accent:   {accent}");
+    writeln!(out, "accent:   {accent}")?;
     if let Some(wallpaper) = &state.wallpaper {
-        outln!("wallpaper: {wallpaper}");
+        writeln!(out, "wallpaper: {wallpaper}")?;
     }
     if !state.fonts.is_empty() {
         let fonts: Vec<_> = state
@@ -390,7 +412,7 @@ fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
             .iter()
             .map(|(role, name)| format!("{role}={name}"))
             .collect();
-        outln!("fonts:    {}", fonts.join(", "));
+        writeln!(out, "fonts:    {}", fonts.join(", "))?;
     }
     let source = match (current.source, &manifest.pinned_state) {
         (Source::Preview, _) => format!(
@@ -400,22 +422,22 @@ fn status(manifest: &Manifest, json: bool) -> Result<ExitCode> {
         (Source::Pinned, Some(path)) => format!("pinned by this generation ({})", path.display()),
         _ => "declared appearance".to_string(),
     };
-    outln!("source:   {source}");
+    writeln!(out, "source:   {source}")?;
     let repo = match ThemeState::load(&manifest.state_path) {
         Ok(Some(saved)) if saved == *state => "holds this state",
         Ok(Some(_)) => "holds another state",
         Ok(None) => "not written yet",
         Err(_) => "unreadable",
     };
-    outln!("repo:     {} ({repo})", manifest.state_path.display());
-    outln!("rendered: {}", manifest.rendered_dir().display());
+    writeln!(out, "repo:     {} ({repo})", manifest.state_path.display())?;
+    writeln!(out, "rendered: {}", manifest.rendered_dir().display())?;
     let names: Vec<_> = manifest.targets.iter().map(|t| t.name.as_str()).collect();
-    outln!("targets:  {}", names.join(", "));
+    writeln!(out, "targets:  {}", names.join(", "))?;
     Ok(ExitCode::SUCCESS)
 }
 
 /// One font per line; fonts on screen are followed by their roles.
-fn list_fonts(manifest: &Manifest) -> Result<ExitCode> {
+fn list_fonts(out: &mut impl Write, manifest: &Manifest) -> output::Result<ExitCode> {
     let fonts = engine::current_state(manifest)?.state.fonts;
     for name in manifest.fonts.choices() {
         let roles: Vec<_> = fonts
@@ -424,15 +446,15 @@ fn list_fonts(manifest: &Manifest) -> Result<ExitCode> {
             .map(|(role, _)| role.as_str())
             .collect();
         if roles.is_empty() {
-            outln!("{name}");
+            writeln!(out, "{name}")?;
         } else {
-            outln!("{name}\t({})", roles.join(", "));
+            writeln!(out, "{name}\t({})", roles.join(", "))?;
         }
     }
     Ok(ExitCode::SUCCESS)
 }
 
-fn list_targets(manifest: &Manifest) -> Result<ExitCode> {
+fn list_targets(out: &mut impl Write, manifest: &Manifest) -> output::Result<ExitCode> {
     for target in manifest.targets()? {
         let template = match &target.template {
             TemplateSource::Builtin(_) => "built-in".to_string(),
@@ -443,11 +465,12 @@ fn list_targets(manifest: &Manifest) -> Result<ExitCode> {
         } else {
             target.reload.join(" ")
         };
-        outln!(
+        writeln!(
+            out,
             "{}\t{}\t{template}\treload: {reload}",
             target.name,
             target.output.display()
-        );
+        )?;
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -467,6 +490,88 @@ fn init_tracing() {
 mod tests {
     use super::*;
     use clap::CommandFactory;
+
+    fn apply_result(reloads: usize) -> ApplyResult {
+        ApplyResult {
+            scheme: "test-dark".into(),
+            polarity: "dark".into(),
+            accent: "blue".into(),
+            source: "declared".into(),
+            updated: 2,
+            total: 3,
+            reloads_started: reloads,
+            failures: Vec::new(),
+            what: "test-dark (dark, declared)".into(),
+        }
+    }
+
+    #[test]
+    fn print_apply_writes_the_summary() {
+        let mut buf = Vec::new();
+        let code = print_apply(&mut buf, &apply_result(1)).unwrap();
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert_eq!(
+            String::from_utf8(buf).unwrap(),
+            "applied test-dark (dark, declared): updated 2/3 targets, started 1 reload\n"
+        );
+
+        let mut buf = Vec::new();
+        print_apply(&mut buf, &apply_result(0)).unwrap();
+        assert!(
+            String::from_utf8(buf)
+                .unwrap()
+                .contains("started 0 reloads")
+        );
+    }
+
+    #[test]
+    fn print_apply_returns_a_closed_pipe() {
+        struct Closed;
+        impl Write for Closed {
+            fn write(&mut self, _buf: &[u8]) -> io::Result<usize> {
+                Err(io::Error::new(io::ErrorKind::BrokenPipe, "closed"))
+            }
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let err = print_apply(&mut Closed, &apply_result(1)).unwrap_err();
+        assert!(err.is_broken_pipe());
+    }
+
+    #[test]
+    fn print_pin_writes_both_outcomes() {
+        let mut buf = Vec::new();
+        print_pin(
+            &mut buf,
+            &PinResult {
+                scheme: "test-light".into(),
+                path: "/repo/theme-state.json".into(),
+                changed: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            String::from_utf8(buf).unwrap(),
+            "pinned test-light to /repo/theme-state.json; rebuild to make it part of the generation\n"
+        );
+
+        let mut buf = Vec::new();
+        print_pin(
+            &mut buf,
+            &PinResult {
+                scheme: "test-light".into(),
+                path: "/repo/theme-state.json".into(),
+                changed: false,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            String::from_utf8(buf).unwrap(),
+            "/repo/theme-state.json already holds test-light\n"
+        );
+    }
 
     #[test]
     fn cli_definition_is_valid() {
