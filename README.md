@@ -91,6 +91,9 @@ and Screws when `programs.screws` is. With Stylix imported, Plywood sets
 `stylix.base16Scheme` and `stylix.polarity` from the pinned theme and turns
 off Stylix colors for the apps it themes. Stylix keeps their fonts.
 
+Zed picks up the theme folder only if it existed when Zed started, so
+restart Zed once after the first switch that enables it.
+
 niri has no Home Manager wiring to hook into, so enable
 `programs.plywood.targets.niri` and add this line at the end of your niri
 config (niri 26.04 or later):

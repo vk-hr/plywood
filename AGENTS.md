@@ -232,10 +232,13 @@ The generation pins the theme. Runtime changes are previews.
 - Zed: `~/.config/zed/themes/plywood.json` links to the rendered theme, and
   `userSettings.theme = "Plywood"`. Zed watches its themes folder
   (`watch_themes` in `crates/zed/src/main.rs`), which does not see changes
-  behind the link, so the reload is `touch -h` on the link.
+  behind the link, so the reload is `touch -h` on the link. Zed only
+  watches the folder if it exists at startup, so after the switch that
+  creates it, Zed needs one restart (seen on a real system).
 - niri: no wiring. The user adds `include optional=true
   "<renderedDir>/niri.kdl"` at the end of the niri config. niri watches
-  included files.
+  included files. Colors follow niri-flake's Stylix target (active
+  `base0D`, inactive `base03`).
 - Screws: `<renderedDir>/screws.json`; Screws' own module points at it
   once Screws reads Plywood's schema (see the Screws contract below).
 - Stylix: sets `base16Scheme` (from the state file via `nix/lib.nix`, or the
