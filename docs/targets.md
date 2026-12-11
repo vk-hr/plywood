@@ -17,10 +17,10 @@ do not need runtime previews.
 
 ## Terminal and command-line applications
 
-- [ ] **kitty**
+- [x] **kitty**
   - [x] Palette through an included configuration file.
   - [x] Previewable monospace font family.
-  - [ ] Terminal font size without Stylix.
+  - [x] Terminal font size without Stylix.
   - [x] Terminal opacity, or an explicitly owned static equivalent.
 - [x] **btop** — palette, mutable theme link, and `SIGUSR2` reload.
 - [ ] **Nushell** — shell and user-interface colors.
@@ -37,10 +37,10 @@ do not need runtime previews.
 
 ## Editors and development environments
 
-- [ ] **Zed**
+- [x] **Zed**
   - [x] Theme JSON and theme-folder reload.
-  - [ ] Buffer and UI font families without Stylix.
-  - [ ] Buffer and UI font sizes without Stylix.
+  - [x] Buffer and UI font families without Stylix.
+  - [x] Buffer and UI font sizes without Stylix.
 - [ ] **Neovim**
   - [ ] Replace the wrapped configuration's static `stylixColors` input.
   - [ ] Deliver the active palette at runtime.

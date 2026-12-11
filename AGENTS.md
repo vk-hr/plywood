@@ -307,8 +307,8 @@ The generation pins the theme. Runtime changes are previews.
   not rewritten or reloaded, so repeat runs are cheap.
 - kitty: `include <renderedDir>/kitty.conf` appended with `mkAfter`, then
   `kitty-font.conf` when `fonts.monospace` is set, so it overrides Stylix's
-  `font_family`. Stylix keeps `font_size`. kitty logs and ignores a missing
-  include.
+  `font_family`. `font_size` is `fonts.sizes.terminal`, a static default.
+  kitty logs and ignores a missing include.
 - GTK: the `gtk-font` target runs `dconf write` on `font-name`, the key
   Home Manager's `gtk.font` (and so Stylix) sets at activation. Without a
   session bus (boot activation) the write fails silently; Stylix's GTK
@@ -331,7 +331,10 @@ The generation pins the theme. Runtime changes are previews.
   (`watch_themes` in `crates/zed/src/main.rs`), which does not see changes
   behind the link, so the reload is `touch -h` on the link. Zed only
   watches the folder if it exists at startup, so after the switch that
-  creates it, Zed needs one restart (seen on a real system).
+  creates it, Zed needs one restart (seen on a real system). Fonts are
+  static defaults in `userSettings`: the pinned monospace and sansSerif
+  families, and the terminal and applications sizes in pixels (4/3 of the
+  points, as in Stylix).
 - niri: no wiring. The user adds `include optional=true
   "<renderedDir>/niri.kdl"` at the end of the niri config. niri watches
   included files, and merges `cursor` sections across includes. Active rings and borders use `accent`, inactive ones

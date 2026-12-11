@@ -246,6 +246,15 @@ let
     "zed uses the Plywood theme" = plain.programs.zed-editor.userSettings.theme == "Plywood";
     "zed theme links out of the store" = plain.xdg.configFile."zed/themes/plywood.json".source != null;
     "stylix zed colors are off" = !styled.stylix.targets.zed.colors.enable;
+    "kitty gets the terminal font size" = plain.programs.kitty.settings.font_size == "12";
+    "zed gets the font sizes" =
+      plain.programs.zed-editor.userSettings.buffer_font_size == 16.0
+      && plain.programs.zed-editor.userSettings.ui_font_size == 16.0;
+    "no fonts declared, no zed font families" =
+      !(plain.programs.zed-editor.userSettings ? buffer_font_family);
+    "zed gets the pinned font families" =
+      styled.programs.zed-editor.userSettings.buffer_font_family == "Liberation Mono"
+      && styled.programs.zed-editor.userSettings.ui_font_family == "DejaVu Sans";
     "screws is off without its module" = !plain.programs.plywood.targets.screws.enable;
     "semantic colors follow the pinned palette" = styled.lib.plywood.semantic.background == "#f9f5d7";
     "semantic remaps apply" = styled.lib.plywood.semantic.border == "#d5c4a1";

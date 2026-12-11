@@ -38,6 +38,9 @@ in
           + lib.optionalString kittyFont "include ${cfg.renderedDir}/kitty-font.conf\n"
         );
 
+        # Static, like opacity: previews keep the sizes.
+        programs.kitty.settings.font_size = lib.mkDefault (toString cfg.fonts.sizes.terminal);
+
         # Static. Stylix's equal definition wins when imported.
         programs.kitty.settings.background_opacity = lib.mkIf (cfg.opacity.terminal != 1.0) (
           lib.mkDefault (toString cfg.opacity.terminal)
