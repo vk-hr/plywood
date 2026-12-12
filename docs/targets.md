@@ -153,8 +153,8 @@ These are cross-target requirements rather than single application templates.
       Stylix modules in `~/nixos`. Those modules now only enable Stylix.
 - [ ] Verify all required targets together in a rebuild and a real desktop
       session.
-- [ ] Remove the Stylix module imports and input only after the required
-      targets above are complete.
+- [x] Remove the Stylix module imports and input only after the required
+      targets above are complete. Done in `~/nixos`, not committed.
 
 No dedicated targets are currently needed for Plymouth or GRUB: Plymouth is
 disabled and the laptop uses Limine. Applications without a specific theme
