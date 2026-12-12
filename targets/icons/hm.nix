@@ -31,6 +31,7 @@ in
             output = "gtk-icons.txt";
           }
         ];
+        programs.plywood.internal.recordOutputs = [ "gtk-icons.txt" ];
         home.packages = [ cfg.icons.package ];
         # Defaults, so Stylix's equal definitions take over when imported.
         gtk.enable = lib.mkDefault true;

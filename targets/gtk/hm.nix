@@ -122,6 +122,7 @@ in
             output = "gtk-font.txt";
           }
         ];
+        programs.plywood.internal.recordOutputs = [ "gtk-font.txt" ];
       })
 
       (lib.mkIf target.colors.enable {
@@ -138,6 +139,10 @@ in
             name = "gtk-accent";
             output = "gtk-accent.txt";
           }
+        ];
+        programs.plywood.internal.recordOutputs = [
+          "gtk-scheme.txt"
+          "gtk-accent.txt"
         ];
       })
 

@@ -64,6 +64,13 @@ let
   );
 
   # With autoPin, an unbuilt preview survives a reboot; see AGENTS.md.
+  # Outputs that record a value written elsewhere (dconf) are dropped first:
+  # Home Manager's dconf activation resets keys an earlier generation set
+  # (Stylix's `color-scheme`, say), and an unchanged record skips the write.
+  removeRecords = lib.optionalString (cfg.internal.recordOutputs != [ ]) (
+    "rm -f -- "
+    + lib.escapeShellArgs (map (output: "${cfg.renderedDir}/${output}") cfg.internal.recordOutputs)
+  );
   activate = lib.escapeShellArgs [
     (lib.getExe cfg.package)
     "--manifest"
@@ -76,6 +83,15 @@ in
 
   options.programs.plywood = lib.recursiveUpdate common.options {
     enable = lib.mkEnableOption "Plywood live theming";
+
+    # Outputs whose reload writes state outside the rendered dir. Not public API.
+    internal.recordOutputs = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      internal = true;
+      visible = false;
+      description = "Rendered outputs that activation removes, so their reloads run again.";
+    };
 
     package = lib.mkOption {
       type = lib.types.package;
@@ -239,11 +255,19 @@ in
           inherit (cfg.fonts) sizes;
         };
 
-        home.activation.plywood = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-          if ! run --quiet ${activate}; then
-            echo "plywood: could not apply the pinned theme; see \`plywood status\`" >&2
-          fi
-        '';
+        # After Home Manager's dconf writes, so Plywood's values win.
+        home.activation.plywood =
+          lib.hm.dag.entryAfter
+            [
+              "linkGeneration"
+              "dconfSettings"
+            ]
+            ''
+                  ${lib.optionalString (removeRecords != "") "run ${removeRecords}"}
+              if ! run --quiet ${activate}; then
+                    echo "plywood: could not apply the pinned theme; see \`plywood status\`" >&2
+                  fi
+            '';
 
         # As a NixOS module, Home Manager runs activation at boot. Standalone
         # Home Manager does not, so this service applies the theme at login.
@@ -261,7 +285,10 @@ in
           Unit.Description = "Apply the theme pinned by the Home Manager generation";
           Service = {
             Type = "oneshot";
-            ExecStart = activate;
+            ExecStart = "${pkgs.writeShellScript "plywood-login" ''
+              ${removeRecords}
+              exec ${activate}
+            ''}";
           };
           Install.WantedBy = [ "default.target" ];
         };

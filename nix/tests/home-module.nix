@@ -328,6 +328,14 @@ let
     "gtk follows sansSerif" =
       styled.programs.plywood.targets.gtk.enable && !plain.programs.plywood.targets.gtk.enable;
     "gtk colors are on" = plain.programs.plywood.targets.gtk.colors.enable;
+    "activation rewrites dconf after home manager" =
+      lib.elem "dconfSettings" live.home.activation.plywood.after
+      && lib.hasInfix "rendered/gtk-scheme.txt" (activation live)
+      && lib.all (output: lib.elem output live.programs.plywood.internal.recordOutputs) [
+        "gtk-scheme.txt"
+        "gtk-accent.txt"
+        "gtk-icons.txt"
+      ];
     "qt is opt-in for standalone home manager" = !plain.programs.plywood.targets.qt.enable;
     "qt is on under nixos, as in Stylix" = submodule.programs.plywood.targets.qt.enable;
     "xresources merges only with a display" =

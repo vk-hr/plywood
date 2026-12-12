@@ -311,7 +311,12 @@ The generation pins the theme. Runtime changes are previews.
   activates at boot. Standalone Home Manager does not, so only there a
   `plywood-login` user service runs the same command at login
   (`submoduleSupport.enable` tells the two apart). Unchanged outputs are
-  not rewritten or reloaded, so repeat runs are cheap.
+  not rewritten or reloaded, so repeat runs are cheap. The exception is
+  outputs that record a dconf value (`gtk-scheme`, `gtk-accent`,
+  `gtk-font`, `gtk-icons`): activation removes them first and runs after
+  Home Manager's `dconfSettings`, because Home Manager resets dconf keys
+  an earlier generation set (removing Stylix reset `color-scheme`, so
+  websites fell back to light).
 - kitty: `include <renderedDir>/kitty.conf` appended with `mkAfter`, then
   `kitty-font.conf` when `fonts.monospace` is set, so it overrides Stylix's
   `font_family`. `font_size` is `fonts.sizes.terminal`, a static default.
