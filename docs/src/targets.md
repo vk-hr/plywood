@@ -34,7 +34,7 @@ A few need wiring in your own config and are opt-in.
 | `opencode`      | `programs.opencode.enable`      | Live: running TUIs rescan themes on `SIGUSR2`          |
 | `mpv`           | `programs.mpv.enable`           | At the next start                                      |
 | `prismlauncher` | `programs.prismlauncher.enable` | At the next start                                      |
-| `spicetify`     | `programs.spicetify.enable`     | `spicetify apply`, which restarts Spotify              |
+| `spicetify`     | `programs.spicetify.enable`     | At rebuild (spicetify-nix builds Spotify)              |
 | `blender`       | `true`                          | At the next start                                      |
 | `gtksourceview` | `true`                          | At app start, for apps that select the `plywood` style |
 | `xresources`    | `true`                          | Live: `xrdb -merge` when `DISPLAY` is set              |
@@ -93,6 +93,13 @@ copies the theme to `~/.t3/userdata/themes` and runs
 `t3 theme set plywood`. T3 Code has no Home Manager module, so the target
 is opt-in. It uses `pkgs.t3code` when your nixpkgs has it, else `t3` from
 `PATH`.
+
+**Spotify.** [spicetify-nix](https://github.com/Gerg-L/spicetify-nix)
+patches Spotify at build time, so the target sets `programs.spicetify.theme`
+to a theme named `plywood` from the pinned palette, with Stylix's color
+slots and the red and green hues. Spotify follows a pin after the next
+rebuild, not previews. Your own `programs.spicetify.theme` replaces it
+entirely.
 
 **Screws.** The target renders `screws.json` (the theme on screen with its
 semantic colors) and runs `screws ctl theme reload`.

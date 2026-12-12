@@ -228,14 +228,6 @@ pub const BUILTINS: &[Builtin] = &[
         reload: &[],
     },
     Builtin {
-        name: "spicetify",
-        output: "spicetify.ini",
-        template: include_str!("../../../targets/spicetify/color.ini.mustache"),
-        // The module copies this into Spicetify's themes folder and runs
-        // `spicetify apply`, which restarts Spotify.
-        reload: &[],
-    },
-    Builtin {
         name: "prismlauncher",
         output: "prismlauncher.json",
         template: include_str!("../../../targets/prismlauncher/theme.json.mustache"),

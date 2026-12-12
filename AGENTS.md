@@ -25,7 +25,7 @@ Status: prototype. `apply`, `polarity`, `font`, `accent`, `wallpaper`, `pin`,
 `reset`, `status`, `scheme list`, `target list`, `daemon`, and `ipc` work.
 Built-in templates: kitty, kitty-font, btop, gtk, gtk-scheme, gtk-accent,
 gtk-font, gtk-icons, gtk2, gtksourceview, qt, niri, niri-layout, zed, bat,
-fzf, nushell, gitui, opencode, t3code, neovim, xresources, mpv, spicetify,
+fzf, nushell, gitui, opencode, t3code, neovim, xresources, mpv,
 prismlauncher, blender, screws, and palette-json. Home Manager
 also builds starship, yazi, lazydocker, and fontconfig templates in Nix.
 The NixOS module sets the console and Limine from the pinned palette.
@@ -354,6 +354,11 @@ The generation pins the theme. Runtime changes are previews.
   `selection` (niri-flake's Stylix target uses base03 there).
 - Screws: `<renderedDir>/screws.json` (`theme-json`); Screws' own module
   reads it.
+- Spicetify: spicetify-nix builds Spotify in the store and installs no
+  `spicetify` CLI, so the target cannot preview. It sets
+  `programs.spicetify.theme` (a `plywood` theme, Stylix's slots, red and
+  green from hues) and `colorScheme = "base"` as defaults from the pinned
+  palette.
 - Stylix: sets `base16Scheme` (from the state file via `nix/lib.nix`, or the
   declared scheme's YAML path) and `polarity`, and sets
   `stylix.targets.<target>.colors.enable = false` for targets Plywood

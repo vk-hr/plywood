@@ -266,17 +266,27 @@ let
       in
       prism.programs.prismlauncher.settings.ApplicationTheme == "plywood"
       && prism.xdg.dataFile."PrismLauncher/themes/plywood/theme.json".source != null;
-    "spicetify follows programs.spicetify" =
-      !plain.programs.plywood.targets.spicetify.enable
-      &&
-        lib.any (t: t.name == "spicetify")
+    "spicetify follows programs.spicetify and pins its theme" =
+      let
+        spotify =
           (evalHome [
             {
               # Stands in for spicetify-nix, which is not in Home Manager.
-              options.programs.spicetify.enable = lib.mkEnableOption "Spicetify";
+              options.programs.spicetify = {
+                enable = lib.mkEnableOption "Spicetify";
+                theme = lib.mkOption { type = lib.types.attrsOf lib.types.anything; };
+                colorScheme = lib.mkOption { type = lib.types.str; };
+              };
               config.programs.spicetify.enable = true;
             }
-          ]).programs.plywood.internal.targets;
+          ]).programs.spicetify;
+        ini = builtins.readFile "${spotify.theme.src}/color.ini";
+      in
+      !plain.programs.plywood.targets.spicetify.enable
+      && spotify.theme.name == "plywood"
+      && spotify.colorScheme == "base"
+      && lib.hasPrefix "[base]\n" ini
+      && lib.hasInfix "equalizer = b8bb26\n" ini;
     "niri layout replaces stylix.kdl" =
       lib.any (t: t.name == "niri-layout")
         (evalHome [
