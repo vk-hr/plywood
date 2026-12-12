@@ -149,8 +149,8 @@ These are cross-target requirements rather than single application templates.
       `stateFile` is null, without using Stylix's palette.
 - [x] Remove target implementations' reads from `config.stylix` and
       `config.lib.stylix`.
-- [ ] Move shared cursor, icon, font, opacity, and Flatpak settings out of the
-      Stylix modules in `~/nixos`.
+- [x] Move shared cursor, icon, font, opacity, and Flatpak settings out of the
+      Stylix modules in `~/nixos`. Those modules now only enable Stylix.
 - [ ] Verify all required targets together in a rebuild and a real desktop
       session.
 - [ ] Remove the Stylix module imports and input only after the required
