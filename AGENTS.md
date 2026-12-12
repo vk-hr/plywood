@@ -18,8 +18,8 @@ Schemes come from the `tinted-theming/schemes` gallery, as in Stylix. The
 nixpkgs `base16-schemes` package ships only the Base16 set
 (`share/themes/*.yaml`). Base24 schemes need the upstream repo.
 
-`docs/concept.md` is the product source of truth. Read it before any design
-work. Do not edit it unless asked.
+`docs/` is the user-facing mdBook. Keep it in step with behavior changes;
+it is published to GitHub Pages from `main`.
 
 Status: prototype. `apply`, `polarity`, `font`, `accent`, `wallpaper`, `pin`,
 `reset`, `status`, `scheme list`, `target list`, `daemon`, and `ipc` work.
@@ -60,7 +60,9 @@ nix/home-module.nix     Home Manager module `programs.plywood`
 nix/nixos-module.nix    NixOS module `programs.plywood` (system-level Stylix)
 nix/lib.nix             state file -> Stylix settings (flake output `lib`)
 nix/tests/              module eval checks and their pinned-state fixture
-docs/concept.md         product concept
+nix/docs.nix            mdBook build (flake output `docs`)
+docs/                   mdBook user guide (book.toml, src/); deployed to
+                        GitHub Pages by .github/workflows/docs.yml
 ```
 
 The `home-manager` and `stylix` flake inputs exist only for checks.
@@ -194,8 +196,7 @@ The generation pins the theme. Runtime changes are previews.
   the file untouched. The user must `git add` it once, because flakes ignore
   untracked files.
 - Plywood is the only writer of the preview and the repo state file. Other
-  apps (Screws, keybinds, scripts) go through the `plywood` CLI or, later,
-  IPC.
+  apps (shells, keybinds, scripts) go through the `plywood` CLI or IPC.
 - Plywood never creates the repo state file's folder. A missing folder
   means a missing or unmounted checkout, so `pin` fails, and with `autoPin`
   the apply fails before rendering anything. Previews do not need the repo.
@@ -351,8 +352,8 @@ The generation pins the theme. Runtime changes are previews.
   niri watches included files, and merges `cursor` sections across
   includes. Active rings and borders use `accent`, inactive ones
   `selection` (niri-flake's Stylix target uses base03 there).
-- Screws: `<renderedDir>/screws.json`; Screws' own module points at it
-  once Screws reads Plywood's schema (see the Screws contract below).
+- Screws: `<renderedDir>/screws.json` (`theme-json`); Screws' own module
+  reads it.
 - Stylix: sets `base16Scheme` (from the state file via `nix/lib.nix`, or the
   declared scheme's YAML path) and `polarity`, and sets
   `stylix.targets.<target>.colors.enable = false` for targets Plywood
@@ -528,6 +529,7 @@ nix flake check
 ```
 
 Run `nix build` too when `Cargo.lock`, `flake.nix`, or `nix/` change.
+`nix flake check` builds the book; `mdbook serve docs` previews it.
 
 ## Conventions
 
@@ -536,34 +538,9 @@ Run `nix build` too when `Cargo.lock`, `flake.nix`, or `nix/` change.
   file in the same directory, then `rename`).
 - Keep blocking work off reload paths. Reloads are spawned, never awaited.
   One failing target must not block the others.
-- `apply` must return quickly. Screws waits for its hook to exit.
+- `apply` must return quickly. Clients (keybinds, shells) wait for it.
 - `apply` holds `.plywood.lock` in the rendered dir, so concurrent applies
   run one at a time. Keep the lock out of the config repo.
 - Keep domain logic in `plywood-core`. Keep `crates/plywood` a thin CLI.
 - Add workspace dependencies in the root `[workspace.dependencies]` and
   reference them with `.workspace = true`.
-
-## Constraint: current Screws contract
-
-Sibling project `../screws` reads its own `theme-state.json` and can run
-`onThemeChange = [ "plywood" "apply" ]` after it writes that file. Its
-schema is `ThemeState` in `../screws/crates/screws-core/src/theme.rs`. It
-differs from Plywood's:
-
-- Screws writes its own file at `$XDG_CONFIG_HOME/screws/theme-state.json`.
-  Its config `themeStatePath` overrides that path, then `SCREWS_THEME_STATE`.
-- Polarity is `ink`/`paper`. Palette key is `base16` with lowercase
-  `base0a`. Its `accent` field is a preset enum (`amber`, `lime`, `cyan`,
-  `magenta`, `violet`). Its `fonts` field uses snake_case keys.
-- The hook passes no scheme. It gets `SCREWS_THEME_STATE`,
-  `SCREWS_POLARITY`, `SCREWS_ACCENT`, and `SCREWS_SCHEME`, with stdio set to
-  null, and Screws waits for it to exit.
-
-The `screws` target writes Plywood's schema, not this one, so Screws gets
-nothing useful from it until Screws reads Plywood's schema (migration in
-progress in the Screws repo, branch `plywood-migration`).
-
-Bare `plywood apply` re-applies the state on screen. It does not read
-Screws' file, so the hook does not sync Screws' changes into Plywood. Until
-Screws migrates, the hook must still not fail or stall. Moving Screws to
-Plywood-owned state needs changes in Screws.

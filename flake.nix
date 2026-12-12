@@ -37,6 +37,7 @@
         {
           inherit plywood;
           default = plywood;
+          docs = pkgs.callPackage ./nix/docs.nix { };
         }
       );
 
@@ -71,6 +72,7 @@
 
       checks = forAllSystems (pkgs: {
         plywood = self.packages.${pkgs.stdenv.hostPlatform.system}.plywood;
+        docs = self.packages.${pkgs.stdenv.hostPlatform.system}.docs;
         home-module = import ./nix/tests/home-module.nix {
           inherit pkgs home-manager stylix;
           homeModule = self.homeManagerModules.default;
@@ -101,6 +103,7 @@
             rust-analyzer
             nixfmt
             oxfmt
+            mdbook
             pre-commit
           ];
         };

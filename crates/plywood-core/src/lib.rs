@@ -1,7 +1,7 @@
 //! Core library for Plywood, the live theming engine for NixOS and Home Manager.
 //!
 //! This crate holds the domain model and engine pieces. The `plywood` binary
-//! is a thin CLI over it. See `docs/concept.md` for the product design.
+//! is a thin CLI over it. The user guide lives in `docs/`.
 
 pub mod daemon;
 pub mod engine;

@@ -1,0 +1,11 @@
+[book]
+title = "Plywood"
+description = "Runtime theme previews for Stylix-based NixOS and Home Manager setups"
+authors = ["vk-hr"]
+language = "en"
+src = "src"
+
+[output.html]
+site-url = "/plywood/"
+git-repository-url = "https://github.com/vk-hr/plywood"
+edit-url-template = "https://github.com/vk-hr/plywood/edit/main/docs/{path}"
