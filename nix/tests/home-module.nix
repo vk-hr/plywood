@@ -243,24 +243,30 @@ let
     "renderedDir is exposed" =
       plain.programs.plywood.renderedDir == "/home/test/.cache/plywood/rendered";
     "niri is opt-in" = !plain.programs.plywood.targets.niri.enable;
-    "mpv is opt-in" = !plain.programs.plywood.targets.mpv.enable;
+    "mpv follows programs.mpv" = !plain.programs.plywood.targets.mpv.enable;
     "mpv includes the rendered config" =
       let
-        mpv = evalHome [ { programs.plywood.targets.mpv.enable = true; } ];
+        mpv = evalHome [ { programs.mpv.enable = true; } ];
       in
-      lib.elem "/home/test/.cache/plywood/rendered/mpv.conf" mpv.programs.mpv.includes
-      && mpv.programs.mpv.package == null;
+      lib.elem "/home/test/.cache/plywood/rendered/mpv.conf" mpv.programs.mpv.includes;
     "gtksourceview installs the plywood style" =
       plain.xdg.dataFile."gtksourceview-4/styles/plywood.xml".source != null;
-    "blender is opt-in" = !plain.programs.plywood.targets.blender.enable;
-    "prism is opt-in" = !plain.programs.plywood.targets.prismlauncher.enable;
+    "blender is on, as in Stylix" = plain.programs.plywood.targets.blender.enable;
+    "prism follows programs.prismlauncher" = !plain.programs.plywood.targets.prismlauncher.enable;
     "prism selects the plywood theme" =
       let
-        prism = evalHome [ { programs.plywood.targets.prismlauncher.enable = true; } ];
+        prism = evalHome [
+          {
+            programs.prismlauncher = {
+              enable = true;
+              package = null;
+            };
+          }
+        ];
       in
       prism.programs.prismlauncher.settings.ApplicationTheme == "plywood"
       && prism.xdg.dataFile."PrismLauncher/themes/plywood/theme.json".source != null;
-    "helium is opt-in" = !plain.programs.plywood.targets.helium.enable;
+    "chromium is a NixOS target" = !(plain.programs.plywood.targets ? chromium);
     "niri layout replaces stylix.kdl" =
       lib.any (t: t.name == "niri-layout")
         (evalHome [
@@ -321,11 +327,15 @@ let
       ).success;
     "gtk follows sansSerif" =
       styled.programs.plywood.targets.gtk.enable && !plain.programs.plywood.targets.gtk.enable;
-    "gtk colors are opt-in" = !plain.programs.plywood.targets.gtk.colors.enable;
-    "qt is opt-in" = !plain.programs.plywood.targets.qt.enable;
+    "gtk colors are on" = plain.programs.plywood.targets.gtk.colors.enable;
+    "qt is opt-in for standalone home manager" = !plain.programs.plywood.targets.qt.enable;
+    "qt is on under nixos, as in Stylix" = submodule.programs.plywood.targets.qt.enable;
+    "xresources merges only with a display" =
+      plain.programs.plywood.targets.xresources.enable
+      && lib.hasInfix "rendered/xresources" plain.xresources.extraConfig;
     "daemon starts at login" = plain.systemd.user.services ? plywood;
     "gtk imports the rendered css" = lib.hasInfix "rendered/gtk.css" live.gtk.gtk3.extraCss;
-    "flatpak is opt-in" = !(live.home.activation ? plywoodFlatpakTheme);
+    "flatpak follows gtk colors" = live.home.activation ? plywoodFlatpakTheme;
     "flatpak apps use the plywood theme" = lib.hasInfix "GTK_THEME=plywood" (flatpakOverrides flatpak);
     "flatpak apps read the theme and rendered dir" =
       lib.hasInfix "filesystems=/home/test/.themes/plywood:ro;/home/test/.cache/plywood/rendered:ro" (

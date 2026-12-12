@@ -77,22 +77,25 @@ in
     };
     colors.enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = true;
       description = ''
         Theme GTK 3 and GTK 4 colors, and set the portal color-scheme and
         the libadwaita accent through dconf. The CSS applies when an app
-        starts. Polarity and the named accent update live.
+        starts. Polarity and the named accent update live. On by default,
+        as in Stylix.
       '';
     };
     flatpak.enable = lib.mkOption {
       type = lib.types.bool;
-      default = false;
+      default = target.colors.enable;
+      defaultText = lib.literalExpression "config.programs.plywood.targets.gtk.colors.enable";
       description = ''
         Theme Flatpak apps. Installs `~/.themes/plywood` (the GTK base
         theme with Plywood's CSS) at activation, and sets global Flatpak
         overrides: `GTK_THEME=plywood` and read-only access to the theme
         and the rendered directory. Apps pick up a preview when they
-        start. Needs `colors.enable`. Replaces Stylix's Flatpak support.
+        start. Needs `colors.enable`. On when colors are on, as in Stylix.
+        Replaces Stylix's Flatpak support.
       '';
     };
   };

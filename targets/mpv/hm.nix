@@ -19,11 +19,12 @@ in
 {
   options.programs.plywood.targets.mpv.enable = lib.mkOption {
     type = lib.types.bool;
-    default = false;
+    default = config.programs.mpv.enable;
+    defaultText = lib.literalExpression "config.programs.mpv.enable";
     description = ''
       Theme mpv colors, and the OSD and subtitle fonts when `fonts.sansSerif`
-      is set. Includes `${cfg.renderedDir}/mpv.conf`. mpv reads it at startup.
-      Does not install mpv.
+      is set. Includes `${cfg.renderedDir}/mpv.conf` through `programs.mpv`.
+      mpv reads it at startup.
     '';
   };
 
@@ -39,10 +40,11 @@ in
             // lib.optionalAttrs (cfg.fonts.sansSerif != null) { template = "${template}"; }
           )
         ];
-        # The package may already be installed. Enabling the module writes
-        # the include; `package = null` does not add a second mpv.
-        programs.mpv.enable = lib.mkDefault true;
-        programs.mpv.package = lib.mkDefault null;
+        warnings = lib.optional (!config.programs.mpv.enable) ''
+          programs.plywood.targets.mpv is on, but programs.mpv is off, so
+          mpv does not include the rendered config. Enable programs.mpv (with
+          `package = null` if mpv comes from elsewhere).
+        '';
         programs.mpv.includes = [ "${cfg.renderedDir}/mpv.conf" ];
       }
 

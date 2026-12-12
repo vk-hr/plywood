@@ -113,11 +113,12 @@ in
 {
   options.programs.plywood.targets.blender.enable = lib.mkOption {
     type = lib.types.bool;
-    default = false;
+    default = true;
     description = ''
       Install a Blender interface theme named `Plywood`, including font point
       sizes, and select it at startup. Blender reads the theme when it
-      starts. Opt in.
+      starts. On by default, as in Stylix: the files are inert without
+      Blender.
     '';
   };
 

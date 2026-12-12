@@ -23,10 +23,13 @@ work. Do not edit it unless asked.
 
 Status: prototype. `apply`, `polarity`, `font`, `accent`, `wallpaper`, `pin`,
 `reset`, `status`, `scheme list`, `target list`, `daemon`, and `ipc` work.
-Targets: kitty, kitty-font, btop, gtk, gtk-scheme, gtk-accent, gtk-font, gtk-icons, qt,
-niri, zed, screws, and palette-json. The Home Manager module wires the
-targets and feeds Stylix. The NixOS module feeds system-level Stylix
-(console, greeter).
+Built-in templates: kitty, kitty-font, btop, gtk, gtk-scheme, gtk-accent,
+gtk-font, gtk-icons, gtk2, gtksourceview, qt, niri, niri-layout, zed, bat,
+fzf, nushell, gitui, opencode, t3code, neovim, xresources, mpv, spicetify,
+prismlauncher, blender, screws, and palette-json. Home Manager also builds
+starship, yazi, lazydocker, and fontconfig templates in Nix. The NixOS
+module sets the console, Limine, and the Chromium policy from the pinned
+palette. Stylix is optional: Plywood feeds it when it is imported.
 
 ## Repo layout
 
@@ -241,13 +244,17 @@ The generation pins the theme. Runtime changes are previews.
 - `appearance.{polarity,dark,light}`, `statePath` (absolute string),
   `stateFile` (flake path, null until the first pin), `autoPin`,
   `schemeDirs` (default `${pkgs.base16-schemes}/share/themes`),
-  `targets.{kitty,btop}.enable` (default: the program's own `enable`),
-  `targets.zed.enable` (default: `programs.zed-editor.enable`),
-  `targets.screws.enable` (default: `programs.screws.enable`),
-  `targets.niri.enable` (default: false), `targets.cursor.enable`,
-  `targets.icons.enable`, and `targets.fontconfig.enable` (default: true), `targets.gtk.enable` (default:
-  `fonts.sansSerif` is set), `targets.gtk.colors.enable`,
-  `targets.gtk.flatpak.enable`, and `targets.qt.enable` (default: false),
+  `targets.<name>.enable` for every target. As in Stylix's `autoEnable`,
+  a target follows its program's Home Manager `enable` where one exists
+  (kitty, btop, zed-editor, screws, bat, fzf, nushell, starship, gitui,
+  yazi, lazydocker, opencode, mpv, prismlauncher). `spicetify` is on when
+  its module is imported (it sets `programs.spicetify`). `cursor`,
+  `icons`, `fontconfig`, `gtksourceview`, `blender`, and `xresources`
+  default to true; `gtk` to whether `fonts.sansSerif` is set, with
+  `gtk.colors.enable` true and `gtk.flatpak.enable` following it; `qt` to
+  `submoduleSupport.enable` (Stylix's `nixosConfig != null`). `niri`,
+  `neovim`, and `t3code` are opt-in: the first two need the user's config
+  to read the rendered file, and T3 Code has no Home Manager module. Also
   `targets.custom.<name>`
   (`{ template, output, reload }`), `daemon.enable` (default: true), and
   `stylix.enable` (default: whether the Stylix module is imported).
@@ -380,7 +387,7 @@ The generation pins the theme. Runtime changes are previews.
 - `appearance` (with `accent`), `stateFile`, `schemeDirs`, `cursor`,
   `icons`, `opacity`, `fonts` (roles, emoji, sizes, and candidates), and `semantic`, as
   in Home Manager, plus `stylix.enable`,
-  `targets.{fontconfig,cursor}.enable`, and `homeManager.shareSettings`
+  `targets.{fontconfig,cursor,chromium}.enable` (default: true), and `homeManager.shareSettings`
   (default true).
 - Exposes `config.lib.plywood.semantic` and `config.lib.plywood.fonts`, as
   in Home Manager, for system apps configured in Nix (boot loader,
@@ -389,7 +396,7 @@ The generation pins the theme. Runtime changes are previews.
   (roles, emoji, sizes), `stylix.cursor`, `stylix.icons`, and
   `stylix.opacity` from the pinned
   state and options, as the Home Manager module does. System targets
-  (console, greeter, boot loader) change only at rebuild; they cannot
+  (console, greeter, boot loader, Chromium policy) change only at rebuild; they cannot
   preview. Users remove their own definitions of these Stylix options.
 - With Home Manager as a NixOS module, adds a shared module that sets the
   same eight options as `mkDefault` in each user's `programs.plywood`, if

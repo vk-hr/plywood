@@ -13,12 +13,14 @@ in
 {
   options.programs.plywood.targets.prismlauncher.enable = lib.mkOption {
     type = lib.types.bool;
-    default = false;
+    default = (config.programs.prismlauncher or { enable = false; }).enable;
+    defaultText = lib.literalExpression "config.programs.prismlauncher.enable";
     description = ''
       Install a Prism Launcher theme named `plywood` and select it. Widget
       and console colors follow the rendered theme, which Prism reads at
       startup. The console font comes from `fonts.monospace` when that role
-      is set. Does not install Prism Launcher.
+      is set. Configures `programs.prismlauncher`; set its `package = null`
+      when Prism comes from elsewhere.
     '';
   };
 
@@ -31,10 +33,12 @@ in
             output = "prismlauncher.json";
           }
         ];
-        # Config only. A system package, or an existing Home Manager
-        # package, keeps providing the binary.
-        programs.prismlauncher.enable = lib.mkDefault true;
-        programs.prismlauncher.package = lib.mkDefault null;
+        warnings = lib.optional (!(config.programs.prismlauncher or { enable = false; }).enable) ''
+          programs.plywood.targets.prismlauncher is on, but
+          programs.prismlauncher is off, so Prism does not select the
+          theme. Enable programs.prismlauncher (with `package = null` if
+          Prism comes from elsewhere).
+        '';
         programs.prismlauncher.settings = {
           ApplicationTheme = "plywood";
         }

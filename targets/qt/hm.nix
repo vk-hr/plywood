@@ -23,7 +23,8 @@ in
 {
   options.programs.plywood.targets.qt.enable = lib.mkOption {
     type = lib.types.bool;
-    default = false;
+    default = config.submoduleSupport.enable;
+    defaultText = lib.literalMD "true when Home Manager runs as a NixOS or nix-darwin module, as in Stylix";
     description = ''
       Render a qt6ct palette and select it for Qt 5 and Qt 6. Apps pick it
       up when they start. Style is Fusion: that is the accepted replacement
