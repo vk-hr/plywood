@@ -266,39 +266,6 @@ let
       in
       prism.programs.prismlauncher.settings.ApplicationTheme == "plywood"
       && prism.xdg.dataFile."PrismLauncher/themes/plywood/theme.json".source != null;
-    "chromium follows the browsers" = !plain.programs.plywood.targets.chromium.enable;
-    "chromium loads the theme extension" =
-      let
-        chromium = evalHome [ { programs.chromium.enable = true; } ];
-      in
-      chromium.programs.plywood.targets.chromium.enable
-      && lib.elem "--load-extension=/home/test/.cache/plywood/rendered/chromium" chromium.programs.chromium.commandLineArgs;
-    "chromium without a package evaluates" =
-      (evalHome [
-        {
-          programs.chromium = {
-            enable = true;
-            package = null;
-          };
-        }
-      ]).programs.chromium.commandLineArgs == [ ];
-    "helium loads the theme extension" =
-      let
-        # Stands in for Helium's module, which is not in Home Manager.
-        helium = evalHome [
-          {
-            options.programs.helium = {
-              enable = lib.mkEnableOption "Helium";
-              flags = lib.mkOption {
-                type = lib.types.listOf lib.types.str;
-                default = [ ];
-              };
-            };
-            config.programs.helium.enable = true;
-          }
-        ];
-      in
-      lib.elem "--load-extension=/home/test/.cache/plywood/rendered/chromium" helium.programs.helium.flags;
     "niri layout replaces stylix.kdl" =
       lib.any (t: t.name == "niri-layout")
         (evalHome [

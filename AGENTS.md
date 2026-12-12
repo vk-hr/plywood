@@ -26,7 +26,7 @@ Status: prototype. `apply`, `polarity`, `font`, `accent`, `wallpaper`, `pin`,
 Built-in templates: kitty, kitty-font, btop, gtk, gtk-scheme, gtk-accent,
 gtk-font, gtk-icons, gtk2, gtksourceview, qt, niri, niri-layout, zed, bat,
 fzf, nushell, gitui, opencode, t3code, neovim, xresources, mpv, spicetify,
-prismlauncher, blender, chromium, screws, and palette-json. Home Manager
+prismlauncher, blender, screws, and palette-json. Home Manager
 also builds starship, yazi, lazydocker, and fontconfig templates in Nix.
 The NixOS module sets the console and Limine from the pinned palette.
 Stylix is optional: Plywood feeds it when it is imported.
@@ -247,8 +247,7 @@ The generation pins the theme. Runtime changes are previews.
   `targets.<name>.enable` for every target. As in Stylix's `autoEnable`,
   a target follows its program's Home Manager `enable` where one exists
   (kitty, btop, zed-editor, screws, bat, fzf, nushell, starship, gitui,
-  yazi, lazydocker, opencode, mpv, prismlauncher). `chromium` is on when
-  Chromium, Brave, Vivaldi, or Helium is enabled. `spicetify` is on when
+  yazi, lazydocker, opencode, mpv, prismlauncher). `spicetify` is on when
   its module is imported (it sets `programs.spicetify`). `cursor`,
   `icons`, `fontconfig`, `gtksourceview`, `blender`, and `xresources`
   default to true; `gtk` to whether `fonts.sansSerif` is set, with
@@ -348,11 +347,6 @@ The generation pins the theme. Runtime changes are previews.
   static defaults in `userSettings`: the pinned monospace and sansSerif
   families, and the terminal and applications sizes in pixels (4/3 of the
   points, as in Stylix).
-- Chromium: a theme extension in `<renderedDir>/chromium`, loaded with
-  `--load-extension` through `commandLineArgs` (Chromium, Brave, Vivaldi)
-  or Helium's `flags`. Browsers read it at startup. A `BrowserThemeColor`
-  policy overrides it, so the NixOS module turns off Stylix's Chromium
-  target.
 - niri: no wiring. The user adds `include optional=true
   "<renderedDir>/niri.kdl"` at the end of the niri config. niri watches
   included files, and merges `cursor` sections across includes. Active rings and borders use `accent`, inactive ones
