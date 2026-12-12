@@ -93,6 +93,27 @@ let
     }).config;
   home = config.home-manager.users.test;
 
+  # No Stylix and no pin: system targets use the declared scheme.
+  declared =
+    (nixpkgs.lib.nixosSystem {
+      modules = [
+        nixosModule
+        {
+          nixpkgs.hostPlatform = pkgs.stdenv.hostPlatform.system;
+          boot.loader.grub.enable = false;
+          fileSystems."/" = {
+            device = "none";
+            fsType = "tmpfs";
+          };
+          system.stateVersion = "25.11";
+          programs.plywood = {
+            enable = true;
+            appearance.dark = "gruvbox-dark-hard";
+          };
+        }
+      ];
+    }).config;
+
   expectations = {
     "stylix gets the pinned polarity" = config.stylix.polarity == "light";
     "stylix gets the pinned scheme" = config.stylix.base16Scheme.slug == "gruvbox-light-hard";
@@ -107,6 +128,11 @@ let
       config.boot.loader.limine.style.interface.brandingColor
       == lib.removePrefix "#" config.lib.plywood.semantic.hues.green;
     "stylix limine is off" = !config.stylix.targets.limine.enable;
+    "limine follows the declared scheme without a pin" =
+      declared.boot.loader.limine.style.backdrop == "1d2021"
+      && declared.boot.loader.limine.style.interface.brandingColor == "b8bb26";
+    "the console follows the declared scheme without a pin" =
+      builtins.head declared.console.colors == "1d2021";
     "chromium policies follow the pinned background" =
       config.programs.chromium.enable
       && config.programs.chromium.extraOpts.BrowserThemeColor == "#f9f5d7";

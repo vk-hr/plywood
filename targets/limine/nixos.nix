@@ -9,8 +9,8 @@
 let
   cfg = config.programs.plywood;
   common = import ../../nix/common.nix { inherit lib pkgs; };
-  pinned = (common.resolve cfg).pinned;
-  palette = pinned.palette or null;
+  # Bare hex. Without a pin, this is the declared scheme, as for the console.
+  palette = lib.mapAttrs (_: hex: lib.removePrefix "#" hex) (common.resolve cfg).palette;
   # Same slots as Stylix's Limine target. Values are bare hex.
   term =
     p:
@@ -39,7 +39,7 @@ let
   bare = color: lib.removePrefix "#" color;
 in
 {
-  config = lib.mkIf (cfg.enable && palette != null) (
+  config = lib.mkIf cfg.enable (
     lib.mkMerge [
       {
         # Defaults, so an explicit setting in the user's config wins.
