@@ -35,6 +35,7 @@ A few need wiring in your own config and are opt-in.
 | `mpv`           | `programs.mpv.enable`           | At the next start                                      |
 | `prismlauncher` | `programs.prismlauncher.enable` | At the next start                                      |
 | `spicetify`     | `programs.spicetify.enable`     | At rebuild (spicetify-nix builds Spotify)              |
+| `sonora`        | `programs.sonora.enable`        | Live: Sonora watches its themes folder                 |
 | `blender`       | `true`                          | At the next start                                      |
 | `gtksourceview` | `true`                          | At app start, for apps that select the `plywood` style |
 | `xresources`    | `true`                          | Live: `xrdb -merge` when `DISPLAY` is set              |
@@ -100,6 +101,15 @@ to a theme named `plywood` from the pinned palette, with Stylix's color
 slots and the red and green hues. Spotify follows a pin after the next
 rebuild, not previews. Your own `programs.spicetify.theme` replaces it
 entirely.
+
+**Sonora.** Sonora ignores symlinks in its themes folder, so the reload
+copies the theme to `~/.config/sonora/themes/plywood.json`. Sonora watches
+that folder and applies the change at once. The target follows
+`programs.sonora.enable` from Sonora's own Home Manager module and sets
+`programs.sonora.settings.appearance.theme = "plywood"` as a default.
+Sonora merges those settings into `settings.toml` at every launch, so a
+theme picked in the app does not stick; set
+`programs.sonora.settings.appearance.theme` to keep another one.
 
 **Screws.** The target renders `screws.json` (the theme on screen with its
 semantic colors) and runs `screws ctl theme reload`.

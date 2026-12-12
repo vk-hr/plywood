@@ -287,6 +287,28 @@ let
       && spotify.colorScheme == "base"
       && lib.hasPrefix "[base]\n" ini
       && lib.hasInfix "equalizer = b8bb26\n" ini;
+    "sonora follows programs.sonora and selects plywood" =
+      let
+        sonora = evalHome [
+          {
+            # Stands in for Sonora's own Home Manager module.
+            options.programs.sonora = {
+              enable = lib.mkEnableOption "Sonora";
+              settings = lib.mkOption {
+                type = lib.types.attrsOf lib.types.anything;
+                default = { };
+              };
+            };
+            config.programs.sonora.enable = true;
+          }
+        ];
+      in
+      !plain.programs.plywood.targets.sonora.enable
+      && lib.any (
+        t: t.name == "sonora" && lib.last t.reload == "${sonora.programs.plywood.renderedDir}/sonora.json"
+      ) sonora.programs.plywood.internal.targets
+      && lib.elem "sonora.json" sonora.programs.plywood.internal.recordOutputs
+      && sonora.programs.sonora.settings.appearance.theme == "plywood";
     "niri layout replaces stylix.kdl" =
       lib.any (t: t.name == "niri-layout")
         (evalHome [

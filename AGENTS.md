@@ -25,7 +25,7 @@ Status: prototype. `apply`, `polarity`, `font`, `accent`, `wallpaper`, `pin`,
 `reset`, `status`, `scheme list`, `target list`, `daemon`, and `ipc` work.
 Built-in templates: kitty, kitty-font, btop, gtk, gtk-scheme, gtk-accent,
 gtk-font, gtk-icons, gtk2, gtksourceview, qt, niri, niri-layout, zed, bat,
-fzf, nushell, gitui, opencode, t3code, neovim, xresources, mpv,
+fzf, nushell, gitui, opencode, t3code, neovim, xresources, mpv, sonora,
 prismlauncher, blender, screws, and palette-json. Home Manager
 also builds starship, yazi, lazydocker, and fontconfig templates in Nix.
 The NixOS module sets the console and Limine from the pinned palette.
@@ -248,7 +248,7 @@ The generation pins the theme. Runtime changes are previews.
   `targets.<name>.enable` for every target. As in Stylix's `autoEnable`,
   a target follows its program's Home Manager `enable` where one exists
   (kitty, btop, zed-editor, screws, bat, fzf, nushell, starship, gitui,
-  yazi, lazydocker, opencode, mpv, prismlauncher, spicetify). `cursor`,
+  yazi, lazydocker, opencode, mpv, prismlauncher, spicetify, sonora). `cursor`,
   `icons`, `fontconfig`, `gtksourceview`, `blender`, and `xresources`
   default to true; `gtk` to whether `fonts.sansSerif` is set, with
   `gtk.colors.enable` true and `gtk.flatpak.enable` following it; `qt` to
@@ -354,6 +354,11 @@ The generation pins the theme. Runtime changes are previews.
   `selection` (niri-flake's Stylix target uses base03 there).
 - Screws: `<renderedDir>/screws.json` (`theme-json`); Screws' own module
   reads it.
+- Sonora: the reload copies `<renderedDir>/sonora.json` to
+  `~/.config/sonora/themes/plywood.json` through a temp file and rename,
+  since Sonora skips symlinks; Sonora watches that folder. It is a record
+  output, so activation copies it again. `programs.sonora.settings`
+  (Sonora's own module) gets `appearance.theme = "plywood"` as a default.
 - Spicetify: spicetify-nix builds Spotify in the store and installs no
   `spicetify` CLI, so the target cannot preview. It sets
   `programs.spicetify.theme` (a `plywood` theme, Stylix's slots, red and

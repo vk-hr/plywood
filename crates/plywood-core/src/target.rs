@@ -228,6 +228,14 @@ pub const BUILTINS: &[Builtin] = &[
         reload: &[],
     },
     Builtin {
+        name: "sonora",
+        output: "sonora.json",
+        template: include_str!("../../../targets/sonora/theme.json.mustache"),
+        // The Home Manager module copies this into Sonora's themes folder,
+        // which Sonora watches. A symlink is ignored.
+        reload: &[],
+    },
+    Builtin {
         name: "prismlauncher",
         output: "prismlauncher.json",
         template: include_str!("../../../targets/prismlauncher/theme.json.mustache"),
