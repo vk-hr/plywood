@@ -97,6 +97,8 @@ in
 
         # For system apps configured in Nix (boot loader, greeter).
         lib.plywood.semantic = resolved.semantic;
+        lib.plywood.palette = resolved.palette;
+        lib.plywood.polarity = resolved.polarity;
         lib.plywood.fonts = resolved.fonts // {
           inherit (cfg.fonts) sizes;
         };

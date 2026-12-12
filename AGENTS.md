@@ -359,6 +359,10 @@ The generation pins the theme. Runtime changes are previews.
 - When Stylix gets the declared scheme (no `stateFile`), a scheme missing
   from `schemeDirs` fails evaluation. Finding it reads `base16-schemes` at
   eval time, as Stylix's own `base16Scheme` path does.
+- `config.lib.plywood.palette` is the same source as `#rrggbb` palette keys
+  (`base00`..). `config.lib.plywood.polarity` is the pinned polarity, or
+  the declared one when there is no pin. The console target uses this
+  palette, so it does not need a pin.
 - Semantic colors: `config.lib.plywood.semantic` holds `#rrggbb` for each
   role, `accent`, and `hues.<hue>`, from the pinned state (or, without
   `stateFile`, the declared scheme YAML in `schemeDirs`), with

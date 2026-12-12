@@ -97,6 +97,8 @@ let
     "stylix gets the pinned polarity" = config.stylix.polarity == "light";
     "stylix gets the pinned scheme" = config.stylix.base16Scheme.slug == "gruvbox-light-hard";
     "the console follows the pinned scheme" = builtins.head config.console.colors == "f9f5d7";
+    "the palette is exposed" = config.lib.plywood.palette.base00 == "#f9f5d7";
+    "polarity is exposed" = config.lib.plywood.polarity == "light";
     "limine follows the pinned palette" =
       config.boot.loader.limine.style.graphicalTerminal.background == "f9f5d7"
       && config.boot.loader.limine.style.graphicalTerminal.foreground == "504945"

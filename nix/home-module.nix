@@ -231,6 +231,8 @@ in
         # For apps configured in Nix. They follow the pinned theme, so they
         # change at rebuild, not with previews.
         lib.plywood.semantic = resolved.semantic;
+        lib.plywood.palette = resolved.palette;
+        lib.plywood.polarity = resolved.polarity;
         # The pinned fonts (`{ name, package }` by role, and `emoji`) and
         # `sizes`.
         lib.plywood.fonts = resolved.fonts // {

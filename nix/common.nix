@@ -401,6 +401,15 @@ in
     rec {
       inherit pinned declaredFonts fontChoices;
 
+      # `#rrggbb`, from the pinned state or the declared scheme YAML.
+      palette =
+        if pinned != null then
+          lib.mapAttrs (_: hex: "#${hex}") pinned.palette
+        else
+          schemePalette (declaredScheme cfg.appearance.polarity);
+
+      polarity = if pinned == null then cfg.appearance.polarity else pinned.polarity;
+
       # The pinned font (`{ name, package }`) of each declared role, plus
       # `emoji` when set. `config.lib.plywood.fonts` adds the sizes.
       fonts =
@@ -418,11 +427,6 @@ in
       # supplies the palette. Mirrors `Semantic::resolve`.
       semantic =
         let
-          palette =
-            if pinned != null then
-              lib.mapAttrs (_: hex: "#${hex}") pinned.palette
-            else
-              schemePalette (declaredScheme cfg.appearance.polarity);
           color = key: palette.${key} or palette.${base24Fallback.${key}};
           pick =
             defaults: remaps:
