@@ -12,7 +12,7 @@ in
 {
   options.programs.plywood.targets.opencode.enable = lib.mkOption {
     type = lib.types.bool;
-    default = (config.programs.opencode or { enable = false; }).enable;
+    default = config.programs.opencode.enable or false;
     defaultText = lib.literalExpression "config.programs.opencode.enable";
     description = ''
       Theme OpenCode 2 with a theme named `plywood`. Running TUIs rescan

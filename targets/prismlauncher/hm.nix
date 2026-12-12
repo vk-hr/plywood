@@ -13,7 +13,7 @@ in
 {
   options.programs.plywood.targets.prismlauncher.enable = lib.mkOption {
     type = lib.types.bool;
-    default = (config.programs.prismlauncher or { enable = false; }).enable;
+    default = config.programs.prismlauncher.enable or false;
     defaultText = lib.literalExpression "config.programs.prismlauncher.enable";
     description = ''
       Install a Prism Launcher theme named `plywood` and select it. Widget
@@ -33,7 +33,7 @@ in
             output = "prismlauncher.json";
           }
         ];
-        warnings = lib.optional (!(config.programs.prismlauncher or { enable = false; }).enable) ''
+        warnings = lib.optional (!(config.programs.prismlauncher.enable or false)) ''
           programs.plywood.targets.prismlauncher is on, but
           programs.prismlauncher is off, so Prism does not select the
           theme. Enable programs.prismlauncher (with `package = null` if

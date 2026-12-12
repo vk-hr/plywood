@@ -33,7 +33,7 @@ in
       # Stylix would add only the same names, unless a family is left to it.
       (lib.optionalAttrs (options ? stylix.targets.fontconfig) (
         lib.mkIf (lib.length (lib.attrNames pinned) == 4) {
-          stylix.targets.fontconfig.enable = false;
+          stylix.targets.fontconfig.enable = lib.mkDefault false;
         }
       ))
     ]

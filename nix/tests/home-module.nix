@@ -266,6 +266,17 @@ let
       in
       prism.programs.prismlauncher.settings.ApplicationTheme == "plywood"
       && prism.xdg.dataFile."PrismLauncher/themes/plywood/theme.json".source != null;
+    "spicetify follows programs.spicetify" =
+      !plain.programs.plywood.targets.spicetify.enable
+      &&
+        lib.any (t: t.name == "spicetify")
+          (evalHome [
+            {
+              # Stands in for spicetify-nix, which is not in Home Manager.
+              options.programs.spicetify.enable = lib.mkEnableOption "Spicetify";
+              config.programs.spicetify.enable = true;
+            }
+          ]).programs.plywood.internal.targets;
     "niri layout replaces stylix.kdl" =
       lib.any (t: t.name == "niri-layout")
         (evalHome [

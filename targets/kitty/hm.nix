@@ -31,8 +31,7 @@ in
           output = "kitty-font.conf";
         };
 
-        # After Stylix's `font_family`, so the previewed font wins. Stylix
-        # keeps the size.
+        # After Stylix's `font_family`, so the previewed font wins.
         programs.kitty.extraConfig = lib.mkAfter (
           "include ${cfg.renderedDir}/kitty.conf\n"
           + lib.optionalString kittyFont "include ${cfg.renderedDir}/kitty-font.conf\n"
@@ -48,7 +47,7 @@ in
       }
 
       (lib.optionalAttrs (options ? stylix) (
-        lib.mkIf cfg.stylix.enable { stylix.targets.kitty.colors.enable = false; }
+        lib.mkIf cfg.stylix.enable { stylix.targets.kitty.colors.enable = lib.mkDefault false; }
       ))
     ]
   );

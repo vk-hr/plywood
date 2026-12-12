@@ -36,7 +36,7 @@ in
       }
 
       (lib.optionalAttrs (options ? stylix) (
-        lib.mkIf cfg.stylix.enable { stylix.targets.btop.colors.enable = false; }
+        lib.mkIf cfg.stylix.enable { stylix.targets.btop.colors.enable = lib.mkDefault false; }
       ))
     ]
   );

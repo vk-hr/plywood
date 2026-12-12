@@ -14,14 +14,11 @@ let
   # this theme to ~/.themes/plywood as real files. It is the base theme
   # with Plywood's rendered CSS imported at the end of each stylesheet.
   flatpakThemeDir = "${config.home.homeDirectory}/.themes/plywood";
-  baseTheme =
-    if config.gtk.theme != null then
-      config.gtk.theme
-    else
-      {
-        package = pkgs.adw-gtk3;
-        name = "adw-gtk3";
-      };
+  adwGtk3 = {
+    package = pkgs.adw-gtk3;
+    name = "adw-gtk3";
+  };
+  baseTheme = if config.gtk.theme != null then config.gtk.theme else adwGtk3;
   flatpakTheme = pkgs.runCommandLocal "plywood-gtk-theme" { } ''
     cp -rL --no-preserve=mode ${baseTheme.package}/share/themes/${baseTheme.name} $out
     for css in $out/gtk-3.0/gtk.css $out/gtk-3.0/gtk-dark.css $out/gtk-4.0/gtk.css $out/gtk-4.0/gtk-dark.css; do
@@ -160,10 +157,7 @@ in
         gtk.gtk4.extraCss = gtkImport;
         # Stylix sets this when its GTK target is on. Without Stylix,
         # Plywood owns the base theme.
-        gtk.theme = lib.mkDefault {
-          package = pkgs.adw-gtk3;
-          name = "adw-gtk3";
-        };
+        gtk.theme = lib.mkDefault adwGtk3;
       })
       (lib.mkIf (target.colors.enable && cfg.fonts.sansSerif != null) {
         programs.plywood.internal.targets = [
@@ -187,7 +181,7 @@ in
       # Stylix writes the same global overrides, pointing at its own theme.
       (lib.optionalAttrs (options ? stylix.targets.gtk.flatpakSupport) (
         lib.mkIf target.flatpak.enable {
-          stylix.targets.gtk.flatpakSupport.enable = false;
+          stylix.targets.gtk.flatpakSupport.enable = lib.mkDefault false;
         }
       ))
       # nix-flatpak merges overrides from several modules. Without it, the

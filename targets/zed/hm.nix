@@ -17,7 +17,7 @@ in
 {
   options.programs.plywood.targets.zed.enable = lib.mkOption {
     type = lib.types.bool;
-    default = config.programs.zed-editor.enable or false;
+    default = config.programs.zed-editor.enable;
     defaultText = lib.literalExpression "config.programs.zed-editor.enable";
     description = "Theme Zed with a live-reloading theme named Plywood.";
   };

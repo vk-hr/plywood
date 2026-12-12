@@ -7,8 +7,8 @@ in
     type = lib.types.bool;
     default = false;
     description = ''
-      Render `${cfg.renderedDir}/neovim.json`: the palette with `#`, the
-      shape a wrapped Neovim config takes as `stylixColors`. Neovim has no
+      Render `${cfg.renderedDir}/neovim.json`: the palette keys as
+      `#rrggbb`, the shape of Stylix's Neovim colors. Neovim has no
       theme-reload signal whose default action is not to terminate, so
       Plywood does not signal it. A config that reads this file at startup,
       or watches it and re-applies colors, follows previews. Opt in.

@@ -1,14 +1,8 @@
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ config, lib, ... }:
 let
   cfg = config.programs.plywood;
-  common = import ../../nix/common.nix { inherit lib pkgs; };
   # The theme for the pinned polarity, which changes only at rebuild.
-  pinnedTheme = (common.resolve cfg).iconTheme;
+  pinnedTheme = cfg.icons.${config.lib.plywood.polarity};
 in
 {
   options.programs.plywood.targets.icons.enable = lib.mkOption {

@@ -399,7 +399,7 @@ in
           fontChoices;
     in
     rec {
-      inherit pinned declaredFonts fontChoices;
+      inherit declaredFonts fontChoices;
 
       # `#rrggbb`, from the pinned state or the declared scheme YAML.
       palette =
@@ -442,7 +442,7 @@ in
 
       # The pinned theme and fonts as Stylix settings.
       stylix = {
-        polarity = if pinned == null then cfg.appearance.polarity else pinned.polarity;
+        inherit polarity;
         base16Scheme =
           if pinned == null then declaredScheme cfg.appearance.polarity else plywoodLib.stylixScheme pinned;
         fonts = fonts // {
@@ -457,11 +457,5 @@ in
           inherit (cfg.icons) package dark light;
         };
       };
-
-      # The icon theme for the pinned polarity, or null.
-      iconTheme = if cfg.icons == null then null else cfg.icons.${stylix.polarity};
-
-      # Static fontconfig defaults: the pinned fonts.
-      defaultFonts = lib.mapAttrs (_: font: [ font.name ]) fonts;
     };
 }

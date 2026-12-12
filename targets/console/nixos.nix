@@ -1,16 +1,9 @@
 # The console cannot preview. It follows the pinned palette at rebuild.
-{
-  config,
-  lib,
-  pkgs,
-  ...
-}:
+{ config, lib, ... }:
 let
   cfg = config.programs.plywood;
-  common = import ../../nix/common.nix { inherit lib pkgs; };
-  # Same order as Stylix's console target. Values are bare hex. Without a
-  # pin, this is the declared scheme.
-  palette = lib.mapAttrs (_: hex: lib.removePrefix "#" hex) (common.resolve cfg).palette;
+  palette = lib.mapAttrs (_: lib.removePrefix "#") config.lib.plywood.palette;
+  # Same order as Stylix's console target.
   colors = [
     palette.base00
     palette.base08

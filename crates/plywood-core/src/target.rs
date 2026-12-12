@@ -1,7 +1,4 @@
 //! Built-in targets and target resolution.
-//!
-//! The built-ins are a small test set. The full initial scope is in
-//! `AGENTS.md`.
 
 use std::path::{Component, Path, PathBuf};
 

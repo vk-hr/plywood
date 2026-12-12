@@ -247,8 +247,7 @@ The generation pins the theme. Runtime changes are previews.
   `targets.<name>.enable` for every target. As in Stylix's `autoEnable`,
   a target follows its program's Home Manager `enable` where one exists
   (kitty, btop, zed-editor, screws, bat, fzf, nushell, starship, gitui,
-  yazi, lazydocker, opencode, mpv, prismlauncher). `spicetify` is on when
-  its module is imported (it sets `programs.spicetify`). `cursor`,
+  yazi, lazydocker, opencode, mpv, prismlauncher, spicetify). `cursor`,
   `icons`, `fontconfig`, `gtksourceview`, `blender`, and `xresources`
   default to true; `gtk` to whether `fonts.sansSerif` is set, with
   `gtk.colors.enable` true and `gtk.flatpak.enable` following it; `qt` to
@@ -348,8 +347,9 @@ The generation pins the theme. Runtime changes are previews.
   families, and the terminal and applications sizes in pixels (4/3 of the
   points, as in Stylix).
 - niri: no wiring. The user adds `include optional=true
-  "<renderedDir>/niri.kdl"` at the end of the niri config. niri watches
-  included files, and merges `cursor` sections across includes. Active rings and borders use `accent`, inactive ones
+  "<renderedDir>/niri.kdl"` (niri >= 26.04) at the end of the niri config.
+  niri watches included files, and merges `cursor` sections across
+  includes. Active rings and borders use `accent`, inactive ones
   `selection` (niri-flake's Stylix target uses base03 there).
 - Screws: `<renderedDir>/screws.json`; Screws' own module points at it
   once Screws reads Plywood's schema (see the Screws contract below).
@@ -456,12 +456,12 @@ The generation pins the theme. Runtime changes are previews.
   a theme named "Plywood" from tinted-zed's base16 template, MIT; no default
   reload), `screws` (`screws.json`, `theme-json`; reload `screws ctl theme
   reload`), and `palette-json` (`palette.json`).
-- Enabling the Qt target turns off Stylix's Qt target, which uses Kvantum,
-  and copies Stylix's fonts into `qt6ct.conf`, and its icon theme unless
-  Plywood's `icons` is set.
-- Initial scope stays at the 6–8 live targets from the concept: Screws,
-  Niri, GTK 3/4 + XDG portal, one terminal, one editor, Qt (`qt6ct`), and
-  `btop`. Do not add static targets (SDDM, Plymouth, Firefox, GRUB).
+- Enabling the Qt target turns off Stylix's Qt target, which uses Kvantum.
+  `qt6ct.conf` gets the pinned fonts from `lib.plywood.fonts`, and the icon
+  theme from the `icons` target.
+- Targets that cannot preview (console, Limine) live in
+  `targets/<name>/nixos.nix` and follow the pinned palette at rebuild.
+  Ask before adding a target.
 
 ## Reloading apps
 

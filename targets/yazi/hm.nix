@@ -9,18 +9,17 @@ let
   cfg = config.programs.plywood;
   target = cfg.targets.yazi;
   # Placeholders. The generated theme.toml is the template; Plywood fills
-  # them at apply time. Indicator matches the laptop config: selection
-  # (base02) and bold.
-  fg = name: "#{{${name}-hex}}";
+  # them at apply time.
+  color = name: "#{{${name}-hex}}";
   mkFg = name: {
-    fg = fg name;
+    fg = color name;
   };
   mkBg = name: {
-    bg = fg name;
+    bg = color name;
   };
   mkBoth = fgName: bgName: {
-    fg = fg fgName;
-    bg = fg bgName;
+    fg = color fgName;
+    bg = color bgName;
   };
   theme = {
     mgr = {
@@ -113,10 +112,10 @@ in
 {
   options.programs.plywood.targets.yazi.enable = lib.mkOption {
     type = lib.types.bool;
-    default = (config.programs.yazi or { enable = false; }).enable;
+    default = config.programs.yazi.enable;
     defaultText = lib.literalExpression "config.programs.yazi.enable";
     description = ''
-      Theme Yazi, including the indicator (selection, bold). Yazi reads
+      Theme Yazi. Yazi reads
       `theme.toml` when it starts. A preview applies to the next start.
     '';
   };

@@ -19,7 +19,7 @@ in
 {
   options.programs.plywood.targets.lazydocker.enable = lib.mkOption {
     type = lib.types.bool;
-    default = (config.programs.lazydocker or { enable = false; }).enable;
+    default = config.programs.lazydocker.enable or false;
     defaultText = lib.literalExpression "config.programs.lazydocker.enable";
     description = ''
       Theme lazydocker's borders. Its `config.yml` links to a rendered copy

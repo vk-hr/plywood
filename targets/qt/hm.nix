@@ -62,10 +62,8 @@ in
           config.lib.file.mkOutOfStoreSymlink "${cfg.renderedDir}/qt6ct-colors.conf";
       }
 
-      # Fonts come from `lib.plywood.fonts`. The icons target sets the icon
-      # theme. Stylix's Qt target, which themes through Kvantum, stays off.
       (lib.optionalAttrs (options ? stylix) (
-        lib.mkIf cfg.stylix.enable { stylix.targets.qt.enable = false; }
+        lib.mkIf cfg.stylix.enable { stylix.targets.qt.enable = lib.mkDefault false; }
       ))
     ]
   );

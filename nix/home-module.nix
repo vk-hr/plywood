@@ -63,7 +63,6 @@ let
     )
   );
 
-  # With autoPin, an unbuilt preview survives a reboot; see AGENTS.md.
   # Outputs that record a value written elsewhere (dconf) are dropped first:
   # Home Manager's dconf activation resets keys an earlier generation set
   # (Stylix's `color-scheme`, say), and an unchanged record skips the write.
@@ -71,6 +70,7 @@ let
     "rm -f -- "
     + lib.escapeShellArgs (map (output: "${cfg.renderedDir}/${output}") cfg.internal.recordOutputs)
   );
+  # With autoPin, an unbuilt preview survives a reboot; see AGENTS.md.
   activate = lib.escapeShellArgs [
     (lib.getExe cfg.package)
     "--manifest"
@@ -263,14 +263,12 @@ in
               "dconfSettings"
             ]
             ''
-                  ${lib.optionalString (removeRecords != "") "run ${removeRecords}"}
+              ${lib.optionalString (removeRecords != "") "run ${removeRecords}"}
               if ! run --quiet ${activate}; then
-                    echo "plywood: could not apply the pinned theme; see \`plywood status\`" >&2
-                  fi
+                echo "plywood: could not apply the pinned theme; see \`plywood status\`" >&2
+              fi
             '';
 
-        # As a NixOS module, Home Manager runs activation at boot. Standalone
-        # Home Manager does not, so this service applies the theme at login.
         systemd.user.services.plywood = lib.mkIf cfg.daemon.enable {
           Unit.Description = "Plywood theme daemon";
           Service = {
@@ -281,6 +279,8 @@ in
           Install.WantedBy = [ "default.target" ];
         };
 
+        # As a NixOS module, Home Manager runs activation at boot. Standalone
+        # Home Manager does not, so this service applies the theme at login.
         systemd.user.services.plywood-login = lib.mkIf (!config.submoduleSupport.enable) {
           Unit.Description = "Apply the theme pinned by the Home Manager generation";
           Service = {
