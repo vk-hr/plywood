@@ -246,13 +246,6 @@ pub const BUILTINS: &[Builtin] = &[
         reload: &[],
     },
     Builtin {
-        name: "helium",
-        output: "helium/manifest.json",
-        template: include_str!("../../../targets/helium/manifest.json.mustache"),
-        // Chromium reads a theme extension at startup.
-        reload: &[],
-    },
-    Builtin {
         name: "blender",
         output: "blender.xml",
         template: include_str!("../../../targets/blender/blender.xml.mustache"),

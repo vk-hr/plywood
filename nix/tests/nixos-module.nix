@@ -107,6 +107,10 @@ let
       config.boot.loader.limine.style.interface.brandingColor
       == lib.removePrefix "#" config.lib.plywood.semantic.hues.green;
     "stylix limine is off" = !config.stylix.targets.limine.enable;
+    "chromium policies follow the pinned background" =
+      config.programs.chromium.enable
+      && config.programs.chromium.extraOpts.BrowserThemeColor == "#f9f5d7";
+    "stylix chromium is off" = !config.stylix.targets.chromium.enable;
     "stylix gets the pinned font" = config.stylix.fonts.monospace.name == "Liberation Mono";
     "home manager gets the appearance" = home.programs.plywood.appearance.dark == "gruvbox-dark-hard";
     "home manager pins the same state" = home.programs.plywood.stateFile == ./theme-state.json;
