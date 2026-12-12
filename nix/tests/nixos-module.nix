@@ -133,9 +133,7 @@ let
       && declared.boot.loader.limine.style.interface.brandingColor == "b8bb26";
     "the console follows the declared scheme without a pin" =
       builtins.head declared.console.colors == "1d2021";
-    "chromium policies follow the pinned background" =
-      config.programs.chromium.enable
-      && config.programs.chromium.extraOpts.BrowserThemeColor == "#f9f5d7";
+    "no chromium theme policy" = !(config.programs.chromium.extraOpts ? BrowserThemeColor);
     "stylix chromium is off" = !config.stylix.targets.chromium.enable;
     "stylix gets the pinned font" = config.stylix.fonts.monospace.name == "Liberation Mono";
     "home manager gets the appearance" = home.programs.plywood.appearance.dark == "gruvbox-dark-hard";

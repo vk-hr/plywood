@@ -89,10 +89,11 @@ do not need runtime previews.
       Plywood theme.
 - [x] **Spicetify** — Spotify color scheme and application/reload behavior.
       `spicetify apply` restarts Spotify; that is the reload.
-- [x] **Chromium** — `BrowserThemeColor` policy for Chromium, Chrome, Brave,
-      and Helium. They read `/etc/chromium/policies`. The policy follows the
-      pinned background at rebuild and does not preview. Live confirmation is
-      part of the live pass.
+- [x] **Chromium** — a theme extension, loaded with `--load-extension` in
+      Chromium, Brave, Vivaldi, and Helium. It sets exact colors per surface.
+      A browser reads it at startup, so a preview applies on the next start.
+      The `BrowserThemeColor` policy was tried and dropped: Chromium derives
+      its own palette from that one color, and Helium looked off.
 - [x] **Vencord** — not used. Plain Discord does not consume a theme file, so
       there is no target.
 - [x] **Prism Launcher** — widget palette, console colors, font settings, and
