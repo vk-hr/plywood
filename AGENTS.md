@@ -514,13 +514,17 @@ Home Manager module wires includes once.
 
 ## Dev commands
 
-The toolchain comes from the flake devShell. With direnv loaded, run `cargo`
-directly. Otherwise prefix with `direnv exec .` or use `nix develop -c`.
+The toolchain comes from the flake devShell. With direnv loaded, run
+commands directly. Otherwise prefix them with `direnv exec .` or use
+`nix develop -c`.
+
+Run Cargo through `cargo gc` in this project. If `cargo-gc` is missing
+from `PATH`, use plain `cargo` for all commands and checks below.
 
 ```sh
-direnv exec . cargo build
-direnv exec . cargo run -- --manifest path/to/manifest.json status
-direnv exec . cargo test --workspace
+direnv exec . cargo gc build
+direnv exec . cargo gc run -- --manifest path/to/manifest.json status
+direnv exec . cargo gc test --workspace
 nix build            # builds .#plywood and runs its tests
 nix flake check
 nix fmt              # nixfmt-tree: formats every *.nix file
@@ -532,9 +536,9 @@ commands.
 ## Required checks before finishing
 
 ```sh
-direnv exec . cargo fmt --all --check
-direnv exec . cargo clippy --workspace --all-targets -- -D warnings
-direnv exec . cargo test --workspace
+direnv exec . cargo gc fmt --all --check
+direnv exec . cargo gc clippy --workspace --all-targets -- -D warnings
+direnv exec . cargo gc test --workspace
 nix flake check
 ```
 
