@@ -44,6 +44,20 @@ let
     {
       stylix.enable = true;
       stylix.enableReleaseChecks = false;
+      programs.obsidian = {
+        enable = true;
+        package = null;
+        vaults = {
+          Notes.target = "Documents/My Notes";
+          Work.settings.cssSnippets = [
+            {
+              name = "existing";
+              text = "";
+            }
+          ];
+          Archive.enable = false;
+        };
+      };
       programs.plywood = {
         # Pins gruvbox-light-hard, "Liberation Mono" for monospace, no
         # sansSerif, and no accent.
@@ -182,6 +196,61 @@ let
     "stylix gets the pinned scheme" = styled.stylix.base16Scheme.slug == "gruvbox-light-hard";
     "stylix kitty colors are off" = !styled.stylix.targets.kitty.colors.enable;
     "stylix btop colors are off" = !styled.stylix.targets.btop.colors.enable;
+    "obsidian enables plywood once in selected Home Manager vaults" =
+      let
+        selected = evalHome [
+          {
+            programs.obsidian = {
+              enable = true;
+              package = null;
+              vaults = {
+                New = { };
+                Existing.settings.appearance.enabledCssSnippets = [
+                  "other"
+                  "plywood"
+                ];
+                Skipped = { };
+              };
+            };
+            programs.plywood.targets.obsidian.vaults = [
+              "New"
+              "Existing"
+              "External"
+            ];
+          }
+        ];
+        inherit (selected.programs.obsidian) vaults;
+      in
+      vaults.New.settings.appearance.enabledCssSnippets == [ "plywood" ]
+      &&
+        vaults.Existing.settings.appearance.enabledCssSnippets == [
+          "other"
+          "plywood"
+        ]
+      && !(selected.home.file ? "Skipped/.obsidian/appearance.json")
+      && !(selected.home.file ? "External/.obsidian/appearance.json");
+    "obsidian links and reloads only enabled vaults" =
+      let
+        notes = "Documents/My Notes/.obsidian/snippets/plywood.css";
+        work = "Work/.obsidian/snippets/plywood.css";
+      in
+      !plain.programs.plywood.targets.obsidian.enable
+      && !styled.stylix.targets.obsidian.colors.enable
+      && styled.home.file ? "${notes}"
+      && styled.home.file ? "${work}"
+      && !(styled.home.file ? "Archive/.obsidian/snippets/plywood.css")
+      && lib.any (
+        t:
+        t.name == "obsidian"
+        &&
+          t.reload == [
+            "touch"
+            "-ch"
+            "--"
+            "/home/test/${notes}"
+            "/home/test/${work}"
+          ]
+      ) styled.programs.plywood.internal.targets;
     "stylix includes no kitty theme" =
       !lib.hasInfix "include /nix/store" styled.programs.kitty.extraConfig;
     "no fonts declared, no kitty font" = !lib.hasInfix "kitty-font" plain.programs.kitty.extraConfig;
@@ -458,6 +527,20 @@ pkgs.runCommand "plywood-home-module" { } ''
   sed "s|/home/test|$TMPDIR/home|g" ${manifest styled} > styled.json
   mkdir -p $TMPDIR/home/config/plywood
   $plywood --manifest styled.json reset
+  test "$(readlink ${
+    styled.home.file."Work/.obsidian/snippets/plywood.css".source
+  })" = /home/test/.cache/plywood/rendered/obsidian.css
+  ${lib.getExe pkgs.jq} -e '.enabledCssSnippets == ["existing", "plywood"]' ${
+    styled.home.file."Work/.obsidian/appearance.json".source
+  }
+  ${lib.getExe pkgs.jq} -e '.enabledCssSnippets == ["plywood"] and .interfaceFontFamily == "DejaVu Sans"' ${
+    styled.home.file."Documents/My Notes/.obsidian/appearance.json".source
+  }
+  obsidian=$TMPDIR/home/.cache/plywood/rendered/obsidian.css
+  grep -qF 'color-scheme: light;' "$obsidian"
+  grep -qF -- '--color-base-00: #f9f5d7;' "$obsidian"
+  grep -qF -- '--color-accent: #d65d0e;' "$obsidian"
+  grep -qF -- '--color-purple: #d65d0e;' "$obsidian"
   fc=$TMPDIR/home/.cache/plywood/rendered/fontconfig.conf
   ${lib.getExe' pkgs.libxml2 "xmllint"} --noout $fc
   grep -qF '<prefer><family>Liberation Mono</family></prefer>' $fc

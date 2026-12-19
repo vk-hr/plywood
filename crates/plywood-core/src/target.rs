@@ -129,6 +129,13 @@ pub const BUILTINS: &[Builtin] = &[
         reload: &[],
     },
     Builtin {
+        name: "obsidian",
+        output: "obsidian.css",
+        template: include_str!("../../../targets/obsidian/obsidian.css.mustache"),
+        // Home Manager touches the snippet link in each vault Obsidian watches.
+        reload: &[],
+    },
+    Builtin {
         name: "zed",
         output: "zed.json",
         template: include_str!("../../../targets/zed/zed.json.mustache"),

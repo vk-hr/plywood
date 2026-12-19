@@ -18,6 +18,7 @@ A few need wiring in your own config and are opt-in.
 | `kitty`         | `programs.kitty.enable`         | Live: kitty (>= 0.47.1) reloads its include            |
 | `btop`          | `programs.btop.enable`          | Live: `SIGUSR2` (btop >= 1.3.1)                        |
 | `zed`           | `programs.zed-editor.enable`    | Live: Zed watches its themes folder                    |
+| `obsidian`      | `programs.obsidian.enable`      | Live through a CSS snippet                             |
 | `gtk.colors`    | `true`                          | Polarity and accent live (dconf); CSS at app start     |
 | `gtk`           | `fonts.sansSerif != null`       | Live: UI font through dconf                            |
 | `gtk.flatpak`   | `gtk.colors.enable`             | At app start                                           |
@@ -67,6 +68,35 @@ imported, the overrides go through `services.flatpak.overrides`.
 theme and selects the theme "Plywood". Zed watches its themes folder only
 if it existed when Zed started, so restart Zed once after the first switch
 that enables the target.
+
+**Obsidian.** Home Manager links `.obsidian/snippets/plywood.css` in each
+enabled `programs.obsidian.vaults` entry to the rendered `obsidian.css`.
+It enables `plywood` alongside existing snippets in the vault's generated
+`appearance.json`. Obsidian
+[watches enabled snippets](https://obsidian.md/help/snippets). Plywood
+touches the links after a change and applies the preview palette in both
+light and dark mode.
+
+This makes Home Manager manage `.obsidian/appearance.json` in those vaults.
+If you already have a writable copy, move the settings you want to keep
+into the vault's `settings.appearance` and back up the file outside the
+vault before switching. Home Manager can then create its link.
+
+For vaults outside Home Manager, set the paths relative to your home
+directory. This list replaces the default. An empty list only renders
+`obsidian.css`.
+
+```nix
+programs.plywood.targets.obsidian = {
+  enable = true;
+  vaults = [ "Documents/My Notes" "Work" ];
+};
+```
+
+For paths outside `programs.obsidian.vaults`, Plywood leaves
+`appearance.json` alone. In each of those vaults, open **Settings →
+Appearance → CSS snippets**, select **Reload snippets**, then enable
+**plywood** once.
 
 **niri.** niri has no Home Manager hook, so add the include yourself, at
 the end of your niri config (niri 26.04 or later for `optional`):
