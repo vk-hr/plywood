@@ -286,6 +286,27 @@ mod tests {
     }
 
     #[test]
+    fn obsidian_uses_stylix_base_colors() {
+        let vars = gruvbox_vars();
+        let template = crate::target::builtin("obsidian").unwrap().template;
+        let css = render(template, &vars).unwrap();
+        for (key, slots) in [
+            ("base00", &["00", "05", "10"][..]),
+            ("base01", &["20", "25"]),
+            ("base02", &["30", "35"]),
+            ("base03", &["40", "50"]),
+            ("base04", &["60", "70"]),
+            ("base05", &["100"]),
+        ] {
+            let hex = &vars[&format!("{key}-hex")];
+            for slot in slots {
+                let declaration = format!("--color-base-{slot}: #{hex};");
+                assert!(css.contains(&declaration), "missing {declaration}");
+            }
+        }
+    }
+
+    #[test]
     fn builtin_templates_and_reloads_render() {
         let vars = gruvbox_vars();
         for builtin in BUILTINS {

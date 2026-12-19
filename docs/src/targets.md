@@ -75,7 +75,9 @@ It enables `plywood` alongside existing snippets in the vault's generated
 `appearance.json`. Obsidian
 [watches enabled snippets](https://obsidian.md/help/snippets). Plywood
 touches the links after a change and applies the preview palette in both
-light and dark mode.
+light and dark mode. The base colors follow Stylix’s Obsidian mappings.
+Obsidian derives backgrounds, borders, and text from those colors.
+Links and controls follow the accent you choose with `plywood accent set`.
 
 This makes Home Manager manage `.obsidian/appearance.json` in those vaults.
 If you already have a writable copy, move the settings you want to keep
